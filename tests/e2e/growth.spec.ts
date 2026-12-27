@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+import { ageLabel } from "../../src/lib/pets/growth";
+import { shanghaiTime } from "../../src/lib/care/plan";
+import { button, capture, expect, input, link, login, test } from "./support";
+
+test("按生日计算年龄，补记、换算与更正体重，称重任务汇入同条曲线", async ({ page, family }) => {
+  const account = await family();
+  const { api, home } = account;
+  const { day } = shanghaiTime(new Date());
+  const birthday = "2023-05-20";
+  await login(page, account);
+  await link(page, "新建档案").click();
+  await input(page, "name").fill("栗子");
+  await button(page, "猫").click();
+  await page.locator(".basic-info summary").click();
+  await input(page, "birth_date").fill(birthday);
+  await input(page, "arrived_on").fill("2023-08-02");
+  await input(page, "sex").selectOption("female");
+  await input(page, "neutered").selectOption("true");
+  await expect(input(page, "weight_unit")).toHaveValue("千克");
+  await input(page, "weight").fill("0");
+  await button(page, "保存").click();
+  await expect(page.locator(".form-error")).toContainText("大于零");
+  expect((await api.from("pet_units").select("id").eq("household_id", home)).data).toHaveLength(0);
+  await input(page, "weight").fill("4.18");
+  await button(page, "保存").click();
+  await link(page, "跳过").click();
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  const info = page.locator(".growth-info");
+  await expect(info).toContainText(ageLabel(birthday, day) + " · 母 · 已绝育");
+  await expect(info).toContainText("2023-08-02 到家");
+  await expect(info).toContainText("4.18 千克");
+  await capture(page, "growth");
+  await button(page, "记录体重").click();
+  await button(page, "补记之前的体重").click();
+  await input(page, "weight").fill("3980");
+  await input(page, "weight_unit").selectOption("克");
+  await input(page, "measured_at").fill("2025-09-25T08:35");
+  await capture(page, "weight");
+  await button(page, "保存体重").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(info).toContainText("4.18 千克");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator(".growth-weight a").click();
+  await expect(page.locator(".trend-box select")).toHaveValue("weight");
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => {
+    const chart = document.querySelector(".pet-graph")!.getBoundingClientRect();
+    return chart.top >= 0 && chart.bottom <= document.querySelector("nav")!.getBoundingClientRect().top;
+  })).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".history")).toContainText("3980 克");
+  await expect(page.locator(".history")).toContainText("2025-09-25 08:35");
+  const row = page.locator(".history li").filter({ hasText: "4.18 千克" });
+  await row.getByRole("button").click();
+  await input(page, "weight").fill("4.28");
+  await button(page, "保存更正").click();
+  await expect(info).toContainText("4.28 千克");
+  await expect(row).toContainText("原记录已更正");
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(2);
+  await link(page, "照护模板").click();
+  await button(page, "新增模板").click();
+  await input(page, "title").fill("上秤啦");
+  await input(page, "field_type").selectOption("number");
+  await input(page, "unit_label").fill("克");
+  await page.getByRole("checkbox", { name: /同步到体重曲线/ }).check();
+  await button(page, "保存模板").click();
+  await expect(button(page, "编辑上秤啦")).toBeVisible();
+  await link(page, "照护").click();
+  await page.locator(".care-task").filter({ hasText: "上秤啦" }).click();
+  await input(page, "value").fill("4330");
+  await button(page, "保存记录").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto(`/pets/${id}?tab=history`);
+  await expect(info).toContainText("4330 克");
+  await expect(info).toContainText("比上次重 50 克");
+  await expect(page.locator(".trend-box select option")).toHaveText("体重（克）");
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
+  await capture(page, "trend");
+  await page.locator(".history li").filter({ hasText: "3980 克" }).getByRole("button").click();
+  await button(page, "撤销这条记录").click();
+  await button(page, "确认撤销").click();
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(2);
+
+  await link(page, "编辑档案").click();
+  await expect(input(page, "birth_date")).toHaveValue(birthday);
+  await button(page, "估计年龄").click();
+  await input(page, "age_years").fill("3");
+  await input(page, "age_months").fill("4");
+  await button(page, "保存").click();
+  await expect(info).toContainText("约 3 岁 4 个月");
+  await expect(info).not.toContainText("出生");
+  await expect(info).toContainText("4330 克");
+  await link(page, "编辑档案").click();
+  await expect(input(page, "age_years")).toHaveValue("3");
+  await expect(input(page, "age_months")).toHaveValue("4");
+  await page.locator(".basic-info").evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await capture(page, "estimated");
+
+  await page.goto("/pets");
+  await expect(page.locator(".growth-summary")).toHaveText("约 3 岁 4 个月 · 4330 克");
+  const other = await family();
+  const foreign = await other.api.from("pet_units").insert({ household_id: other.home, unit_type: "individual",
+    name: "另一家的宠物", species: "猫" }).select("id").single();
+  const r = await page.request.post(`/api/pets/${foreign.data!.id}/weight`, {
+    form: { weight: "3.4", weight_unit: "千克", request: randomUUID(), action: "add" },
+  });
+  expect(r.status()).toBe(404);
+});
+
+test("群体只记录数量和到家日期，环境仅记录启用日期", async ({ page, family }) => {
+  await login(page, await family());
+  for (const type of ["群体", "环境"]) {
+    await link(page, "新建档案").click();
+    await button(page, type).click();
+    await input(page, "name").fill(type === "群体" ? "灯鱼群" : "草缸");
+    await button(page, "水族").click();
+    await page.locator(".basic-info summary").click();
+    await expect(input(page, "weight")).toHaveCount(0);
+    await expect(input(page, "birth_date")).toHaveCount(0);
+    if (type === "群体") await input(page, "group_size").fill("12");
+    else await expect(input(page, "group_size")).toHaveCount(0);
+    await input(page, "arrived_on").fill("2025-01-01");
+    await button(page, "保存").click();
+    await link(page, "跳过").click();
+    await expect(page.locator(".growth-info")).toContainText(type === "群体" ? "共 12 只" : "2025-01-01 启用");
+    await expect(button(page, "记录体重")).toHaveCount(0);
+    await link(page, "全部档案").click();
+  }
+});

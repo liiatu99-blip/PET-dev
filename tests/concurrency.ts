@@ -1,0 +1,140 @@
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { localDatabase } from "./local-db";
+
+export async function concurrentHouseholds() {
+  const root = localDatabase();
+  const left = localDatabase();
+  const right = localDatabase();
+  const source = "test-family-" + randomUUID();
+  const owner = randomUUID();
+  const guest = randomUUID();
+  const third = randomUUID();
+  const user = async (db: typeof left, id: string) => {
+    await db.query("SET ROLE authenticated");
+    await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [id]);
+  };
+  const create = (db: typeof left) => db.query("SELECT public.create_household('家', $1) AS id", [source]);
+  try {
+    await Promise.all([root.connect(), left.connect(), right.connect()]);
+    await Promise.all([user(left, owner), user(right, owner)]);
+    const [a, b] = await Promise.all([create(left), create(right)]);
+    const home = a.rows[0].id;
+    assert.equal(home, b.rows[0].id);
+    const { rows: [invite] } = await left.query("SELECT * FROM public.family_invitation($1,'issue')", [home]);
+    await Promise.all([user(left, guest), user(right, third)]);
+    const join = (db: typeof left, code: string, id: string) =>
+      db.query("SELECT * FROM public.join_family($1,$2,'小南')", [code, id]);
+    const race = await Promise.allSettled([join(left, invite.code, invite.invite_id), join(right, invite.code, invite.invite_id)]);
+    assert.equal(race.filter((p) => p.status === "fulfilled").length, 1);
+    const conflict = race.find((p) => p.status === "rejected");
+    assert.equal(conflict?.reason.code, "PT409");
+    const remaining = race[0].status === "rejected" ? guest : third;
+    await user(left, owner);
+    const { rows: [next] } = await left.query("SELECT * FROM public.family_invitation($1,'issue')", [home]);
+    await Promise.all([user(left, remaining), user(right, remaining)]);
+    const together = await Promise.allSettled([
+      left.query("SELECT * FROM public.join_family($1,$2,'小东')", [next.code, next.invite_id]),
+      create(right),
+    ]);
+    assert.equal(together[1].status, "fulfilled");
+    if (together[0].status === "rejected") assert.equal(together[0].reason.code, "PT409");
+    const members = await root.query("SELECT user_id, household_id FROM public.household_members WHERE user_id=ANY($1::uuid[])",
+      [[owner, guest, third]]);
+    assert.equal(members.rows.length, 3);
+    assert.equal(new Set(members.rows.map((row) => row.user_id)).size, 3);
+    if (together[1].status === "fulfilled") assert.equal(together[1].value.rows[0].id,
+      members.rows.find((row) => row.user_id === remaining).household_id);
+    await Promise.all([user(left, owner), user(right, owner)]);
+    const first = (db: typeof left) => db.query(
+      "SELECT public.start_first_pet($1,'individual','猫','栗子',$2)", [home, JSON.stringify([
+        { title: "铲屎", field_type: "boolean", schedule_cron: "daily" },
+      ])]);
+    const pair = await Promise.allSettled([first(left), first(right)]);
+    assert.equal(pair.filter((p) => p.status === "fulfilled").length, 1);
+    assert.equal(pair.find((p) => p.status === "rejected")?.reason.code, "PT409");
+    assert.equal((await root.query("SELECT id FROM public.care_templates WHERE household_id=$1", [home])).rowCount, 1);
+    console.log("通过 并发首档和首批模板只创建一次");
+    const request = randomUUID();
+    const profile = (db: typeof left) => db.query(
+      "SELECT public.create_pet_once($1,$2,$3,4.15,'千克') AS id",
+      [home, request, JSON.stringify({ name: "团团", unit_type: "individual", species: "猫" })]);
+    const [firstWrite, retry] = await Promise.all([profile(left), profile(right)]);
+    const pet = firstWrite.rows[0].id;
+    assert.equal(pet, retry.rows[0].id);
+    assert.equal((await root.query("SELECT id FROM public.care_logs WHERE pet_unit_id=$1", [pet])).rowCount, 1);
+    const preset = (db: typeof left) => db.query(
+      "SELECT public.create_care_templates($1,$2,$3,$4,true)",
+      [home, randomUUID(), pet, JSON.stringify([{ title: "梳毛", field_type: "boolean", schedule_cron: "daily" }])]);
+    await user(right, race[0].status === "fulfilled" ? guest : third);
+    await Promise.all([preset(left), preset(right)]);
+    assert.equal((await root.query("SELECT id FROM public.care_templates WHERE pet_unit_id=$1", [pet])).rowCount, 1);
+    console.log("通过 并发建档重试和两位家人同时添加常用模板");
+    console.log("通过 并发建家、同码争用、同账号建家与入户互斥");
+  } finally {
+    await Promise.allSettled([left.end(), right.end()]);
+    try {
+      await root.query("DELETE FROM public.households WHERE source_channel=$1", [source]);
+    } finally { await root.end(); }
+  }
+}
+
+// 两个连接先抢接收，再让家人和照护人同时记录。撤销持锁期间排入一笔新的按需提交。
+export async function concurrentHandovers() {
+  const root = localDatabase();
+  const owner = localDatabase();
+  const a = localDatabase();
+  const b = localDatabase();
+  const source = "test-grant-" + randomUUID();
+  const uid = randomUUID();
+  try {
+    await Promise.all([root.connect(), owner.connect(), a.connect(), b.connect()]);
+    await owner.query("SET ROLE authenticated");
+    await owner.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [uid]);
+    await Promise.all([a.query("SET ROLE service_role"), b.query("SET ROLE service_role")]);
+    const { rows: [home] } = await owner.query("SELECT public.create_household('样例', $1) AS id", [source]);
+    const { rows: [pet] } = await owner.query(
+      "INSERT INTO public.pet_units(household_id,name,species,unit_type) VALUES($1,'栗子','猫','individual') RETURNING id",
+      [home.id]);
+    const { rows: tasks } = await owner.query(
+      `INSERT INTO public.care_templates(household_id,pet_unit_id,title,schedule_cron)
+        VALUES($1,$2,'换水','daily'),($1,$2,'梳毛','custom') RETURNING id,revision,schedule_cron`, [home.id, pet.id]);
+    const daily = tasks.find((item) => item.schedule_cron === "daily");
+    const custom = tasks.find((item) => item.schedule_cron === "custom");
+    await owner.query(`SELECT public.issue_handover($1,$2,'栗子','猫','小夏',now()+interval '1 hour',$3,$4,NULL)`,
+      [home.id, pet.id, tasks.map((item) => item.id), tasks.map((item) => item.revision)]);
+    const { rows: [grant] } = await root.query(
+      `SELECT id,token,(clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date::text AS day
+        FROM public.handover_grants WHERE household_id=$1`, [home.id]);
+    const claim = (db: typeof a, cookie: string) =>
+      db.query("SELECT public.handover_session($1,$2,'accept')", [grant.token, cookie]);
+    const race = await Promise.allSettled([claim(a, "a".repeat(64)), claim(b, "b".repeat(64))]);
+    assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal(race.find((r) => r.status === "rejected")?.reason.code, "PT410");
+    const cookie = (race[0].status === "fulfilled" ? "a" : "b").repeat(64);
+    const save = (db: typeof a, task: string, request = randomUUID()) =>
+      db.query("SELECT public.handover_session($1,$2,'record',$3,$4,$5)", [grant.token, cookie, task, request, grant.day]);
+    const together = await Promise.allSettled([
+      owner.query("SELECT public.save_care($1,$2,$3,$4,$5,$6)", [home.id, pet.id, daily.id, daily.revision, grant.day, randomUUID()]),
+      save(a, daily.id),
+    ]);
+    assert.equal(together.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal(together.find((r) => r.status === "rejected")?.reason.code, "PT409");
+    const req = randomUUID();
+    await Promise.all([save(a, custom.id, req), save(b, custom.id, req)]);
+    await owner.query("BEGIN");
+    await owner.query("SELECT public.revoke_handover($1,$2)", [home.id, grant.id]);
+    const queued = assert.rejects(save(b, custom.id), { code: "PT410" });
+    await owner.query("COMMIT");
+    await queued;
+    const records = await root.query("SELECT id FROM public.care_logs WHERE household_id=$1", [home.id]);
+    assert.equal(records.rowCount, 2);
+    console.log("通过 托管单次接收、家庭与托管同时打卡、重试去重、撤销与提交互斥");
+  } finally {
+    await Promise.allSettled([owner.end(), a.end(), b.end()]);
+    try {
+      await root.query("DELETE FROM public.care_logs WHERE household_id IN (SELECT id FROM public.households WHERE source_channel=$1)", [source]);
+      await root.query("DELETE FROM public.households WHERE source_channel=$1", [source]);
+    } finally { await root.end(); }
+  }
+}

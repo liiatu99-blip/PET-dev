@@ -1,0 +1,166 @@
+/* 档案和托管共用原有的纸张、蜡笔图标与底部表单。 */
+.basic-info { border-block: var(--rule); padding: 4px 0; }
+.basic-info > summary, .profile-action, .hand-option, .hand-pet, .hand-hint, .hand-records li,
+.hand-letter h2, .track-growth, .growth-weight, .weigh-btn, .measure-time {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.basic-info img, .growth-weight img, .hand-hint img, .profile-action img, .hand-letter img,
+.hand-share img, .hand-empty img {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  flex: none;
+}
+.basic-info summary, .hand-owner summary { list-style: none; }
+.basic-info summary::-webkit-details-marker, .hand-owner summary::-webkit-details-marker { display: none; }
+.basic-info summary { padding-block: 10px; }
+.basic-info summary strong { font-size: 18px; }
+.basic-info summary strong small { padding-left: 10px; }
+.basic-info summary > svg, .profile-action > svg { margin-left: auto; }
+.basic-info[open] summary > svg, .hand-owner details[open] > summary svg { transform: rotate(180deg); }
+.basic-info > .pet-stack { padding-block: 6px 16px; gap: 13px; }
+.basic-info a { color: #174fae; font-weight: 650; padding-inline: 3px; }
+.basic-info summary span > small, .track-growth small, .growth-weight small, .profile-action small,
+.hand-receipt small, .hand-option small { display: block; color: var(--color-muted); font-size: 14px; font-weight: 400; }
+.weight-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(102px, .55fr); gap: 12px; }
+.age-switch, .hand-durations { display: flex; gap: 5px; align-items: center; }
+.age-switch button, .hand-durations button {
+  font-weight: 650;
+  color: var(--color-muted);
+  flex: 1;
+  min-height: 44px;
+  padding: 3px;
+}
+.age-switch [aria-pressed="true"], .hand-durations [aria-pressed="true"], .weigh-btn {
+  background: url("/pet-button.webp") center / 100% 86% no-repeat;
+  color: var(--color-ink);
+}
+.pet-form :is(.track-growth, .hand-option) input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  box-shadow: none;
+  padding: 0;
+  accent-color: #174fae;
+}
+.pet-form :is(.track-growth, .hand-option) input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 3px;
+}
+.pet-form input:is([type="date"],[type="datetime-local"]) { max-width: 100%; text-align: left; appearance: none; }
+.pet-form input::-webkit-date-and-time-value { text-align: left; }
+.growth-info { margin: 4px 0 14px; color: var(--color-muted); font-size: 14px; }
+.growth-info:empty { display: none; }
+.growth-info > strong { display: block; color: var(--color-ink); font-size: 16px; margin-bottom: 3px; }
+.growth-info > span { display: inline-block; margin-right: 13px; }
+.growth-weight { gap: 10px; margin-top: 11px; border-top: var(--rule); padding-top: 10px; }
+.growth-weight strong { display: block; font-size: 19px; color: var(--color-ink); }
+.growth-weight small { color: #174fae; font-size: 13px; }
+.weigh-btn { gap: 3px; min-height: 45px; padding: 0 12px; margin-left: auto; font-weight: 700; font-size: 16px; flex: none; }
+.measure-time { color: #174fae; font-size: 15px; font-weight: 650; gap: 3px; min-height: 44px; }
+.measure-time[aria-expanded="true"] svg { transform: rotate(180deg); }
+.profile-action { border-block: var(--rule); padding-block: 14px; margin-top: 20px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.profile-action small { margin-top: 2px; }
+.hand-owner .pet-form-heading { margin-bottom: 11px; }
+.hand-pet { --avatar: clamp(69px, 21vw, 93px); }
+.hand-pet > :is(label, div) { flex: 1; min-width: 0; }
+.hand-pet h1, .hand-intro h1 { font: 800 clamp(26px, 7.9vw, 35px) / 1.35 var(--display); }
+.hand-pet p, .hand-foot, .hand-intro small { color: var(--color-muted); }
+.hand-choices { min-width: 0; }
+.hand-choices legend { width: 100%; font-size: 17px; font-weight: 700; padding-bottom: 7px; }
+.hand-choices legend small { float: right; padding-top: 2px; }
+.hand-option { min-height: 68px; gap: 10px; padding: 9px 3px 9px 0; cursor: pointer; }
+.hand-option + .hand-option, .hand-records li + li { border-top: var(--rule); }
+.hand-option .pictogram { width: clamp(44px, 12vw, 57px); }
+.hand-option span:nth-child(2), .hand-records li div { flex: 1; min-width: 0; }
+.hand-option:has(:disabled) { cursor: default; opacity: .65; }
+.hand-hint { align-items: flex-start; line-height: 1.6; }
+.hand-hint img { rotate: -8deg; }
+.hand-empty { text-align: center; margin: 36px auto; color: var(--color-muted); }
+.hand-empty :is(img, h2, a) { color: var(--color-ink); margin: 14px auto; }
+.hand-share img { margin: auto; rotate: -5deg; }
+.hand-share textarea { font-size: 16px; padding: 10px; border: 1px solid var(--field-edge); border-radius: 10px; }
+.hand-share [role="status"] { text-align: center; color: #174fae; }
+.hand-toolbar { margin: 12px 0 22px; }
+.hand-receipt { padding: 17px 0; border-top: var(--rule); }
+.hand-receipt .hand-pet { --avatar: clamp(60px, 18vw, 80px); margin-bottom: 10px; }
+.hand-receipt p, .hand-letter p, .hand-records li strong { white-space: pre-wrap; }
+.hand-receipt > small { margin-top: 5px; }
+.hand-owner summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 650; }
+.hand-note { margin-top: 7px; color: var(--color-muted); font-size: 15px; }
+.hand-records summary { color: #174fae; }
+.hand-records li { padding-block: 8px; }
+.hand-records li[data-void="true"] { color: var(--color-muted); }
+.hand-records li[data-void="true"] strong { text-decoration: line-through; }
+.hand-ended { border-top: var(--rule); }
+.hand-ended > summary { min-height: 57px; justify-content: space-between; font-size: 18px; }
+.hand-foot { display: block; margin-top: 16px; font-size: 14px; line-height: 1.6; }
+.hand-session { padding-block: calc(var(--safe-top) + 17px) calc(var(--safe-bottom) + 32px); }
+.hand-intro { text-align: center; }
+.hand-intro .scene { width: 94%; max-height: 34svh; margin: 4svh auto 22px; }
+.hand-intro > p { margin: 14px 0; font-size: 16px; line-height: 1.7; }
+.hand-intro .pet-btn { margin: 12px 0 14px; }
+.hand-intro > .hand-deadline, .hand-deadline { color: var(--color-muted); font-size: 14px; margin-top: 10px; }
+.hand-top { margin: 0 0 16px; }
+.hand-session .hand-pet { --avatar: clamp(91px, 27vw, 116px); }
+.hand-letter { margin: 20px 0; border-block: var(--rule); padding-block: 12px 15px; }
+.hand-letter h2 { font-size: 20px; gap: 9px; }
+.hand-letter p { margin-top: 5px; line-height: 1.75; }
+:is(.hand-session, .hand-preview) .care-heading { margin-top: 24px; }
+:is(.hand-session, .hand-preview) .care-caption { margin-left: auto; }
+:is(.hand-session, .hand-preview) .care-task:disabled { opacity: 1; cursor: default; color: var(--color-muted); }
+.hand-session .form-error { margin-top: 10px; }
+.hand-saved { color: #18623a; margin-top: 7px; font-weight: 600; font-size: 15px; }
+
+@media (max-width: 355px) {
+  .growth-weight { gap: 6px; }
+  .growth-weight img { width: 34px; }
+  .weigh-btn { padding: 0 8px; }
+  .hand-records li { gap: 7px; }
+  .hand-letter p { font-size: 15px; }
+}
+
+.growth-summary { margin-top: 5px; display: block; font-size: 14px; font-weight: 600; }
+.growth-weight a > span { display: block; margin-bottom: 2px; }
+:is(.hand-session, .hand-preview) .care-group h2 { font-size: 19px; }
+:is(.hand-session, .hand-preview) .care-group { margin-top: 15px; border-top: var(--rule); padding-top: 18px; }
+
+.hand-preview .care-cancel { display: block; margin: 8px auto 0; }
+.hand-preview .hand-foot { margin-bottom: 10px; }
+.hand-preview .care-task, .hand-preview .care-task:disabled { color: var(--color-ink); cursor: default; }
+.hand-preview .care-write { display: none; }
+.hand-owner .hand-pet .care-danger { font-size: 15px; }
+
+.calendar-input { position: relative; min-width: 0; display: grid; }
+.calendar-input > span {
+  position: absolute;
+  inset: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  background: var(--field);
+  font-weight: 400;
+  pointer-events: none;
+}
+.calendar-input [data-empty="true"] { color: #766e68; }
+.calendar-input:focus-within > span { display: none; }
+.calendar-input input:not(:focus)::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.hand-changed { font-size: 14px; padding-top: 6px; color: #934319; }
+
+#weight-chart { scroll-margin-block-start: clamp(20px, calc(100svh - var(--nav-space) - 280px), 215px); }
+
+.hand-link + .account-link { margin-top: 0; border-top: none; }

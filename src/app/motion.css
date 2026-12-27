@@ -1,0 +1,116 @@
+/* 换页只移动正文，底栏保持可操作，浏览器原生的返回手势不做拦截。 */
+::view-transition { pointer-events: none; }
+.family-shell { overflow-x: clip; }
+@supports (view-transition-group: contain) {
+  .bottom-nav { view-transition-name: pet-nav; }
+}
+::view-transition-group(root), ::view-transition-new(root),
+::view-transition-group(pet-nav), ::view-transition-new(pet-nav),
+::view-transition-group(.fixed-bar), ::view-transition-new(.fixed-bar) { animation: none; }
+::view-transition-group(pet-nav), ::view-transition-group(.fixed-bar) { z-index: 2; }
+::view-transition-old(root), ::view-transition-old(pet-nav), ::view-transition-old(.fixed-bar) { display: none; }
+::view-transition-group(.pet-portrait) {
+  z-index: 1;
+  animation-duration: .27s;
+  animation-timing-function: cubic-bezier(.22, .8, .25, 1);
+}
+::view-transition-group(.pet-next), ::view-transition-group(.pet-prev) {
+  animation-duration: 0s;
+  clip-path: inset(-12px 0 -100dvh);
+}
+::view-transition-old(.pet-next), ::view-transition-new(.pet-prev) { --step: -100%; }
+::view-transition-new(.pet-next), ::view-transition-old(.pet-prev) { --step: 100%; }
+::view-transition-old(.pet-next), ::view-transition-old(.pet-prev) {
+  animation: page-leave .27s cubic-bezier(.24, .72, .27, 1) both;
+  object-fit: none;
+  object-position: left top;
+}
+::view-transition-new(.pet-next), ::view-transition-new(.pet-prev) {
+  animation: page-arrive .27s cubic-bezier(.24, .72, .27, 1) both;
+}
+@keyframes page-leave {
+  to { translate: var(--step) 0; opacity: .42; }
+}
+@keyframes page-arrive {
+  from { translate: var(--step) 0; opacity: .72; }
+}
+
+/* 手绘标记从左向右画出，释放按压时有一点回弹。 */
+@media (prefers-reduced-motion: no-preference) {
+  .form-section, .manual-breed, .form-error, .pet-notes[open] .note-zone,
+  .pet-tabs + section, .pet-tabs + .trend-box, .pet-tabs + .pet-start {
+    animation: settle .26s cubic-bezier(.18, .74, .25, 1);
+  }
+  .pet-filters + .pet-cards > :nth-child(-n + 5) { animation: settle .24s ease-out backwards; }
+  .pet-filters + .pet-cards > :nth-child(2) { animation-delay: 30ms; }
+  .pet-filters + .pet-cards > :nth-child(3) { animation-delay: 55ms; }
+  .pet-filters + .pet-cards > :nth-child(4) { animation-delay: 75ms; }
+  .pet-filters + .pet-cards > :nth-child(5) { animation-delay: 90ms; }
+
+  .bottom-nav a[aria-current]::after, .auth-switch .text-link::after, .pet-tabs a[aria-current]::after, .type-choices [aria-pressed="true"]::after,
+  .breed-filters [aria-pressed="true"] span::after {
+    animation: underline .25s .035s cubic-bezier(.42, .16, .25, 1) backwards;
+  }
+  .bottom-nav [aria-current] .nav-icon, .photo-preview .pet-avatar, .template-rows li:has([aria-checked="true"]) .pictogram {
+    transform-origin: center 85%;
+    animation: bounce .4s ease-out;
+  }
+  :is(.primary-btn, .pet-btn, .pet-card, .start-row, .photo-preview, .breed-option, .breed-trigger, .pet-switch,
+    .text-link, .eye, .icon-action, .pet-tabs a, .species-choices button, .type-choices button, .pet-toolbar a,
+    .family-name, .breed-toolbar button, .pet-form-heading a, .breed-letters button, .current-habitat) {
+    transition: scale .21s cubic-bezier(.24, 1.27, .4, 1), transform .16s, background-color .15s, box-shadow .15s;
+  }
+  :is(.pet-card, .start-row, .primary-btn, .pet-btn, .breed-trigger, .current-habitat):active {
+    scale: .962;
+    transition-duration: 65ms;
+  }
+  :is(.family-name, .text-link, .eye, .icon-action, .pet-tabs a, .photo-preview, .pet-switch, .pet-toolbar a,
+    .breed-option, .breed-toolbar button, .species-choices button, .type-choices button:enabled,
+    .breed-letters button, .pet-form-heading a):active {
+    scale: .95;
+    transition-duration: 65ms;
+  }
+  .pet-card .pet-avatar, .start-row .pet-avatar, .breed-option img, .pet-notes summary svg,
+  .primary-btn > svg, .pet-btn > svg, .template-rows .pictogram {
+    transition: rotate .23s, translate .23s, transform .2s, filter .2s;
+  }
+  :is(.pet-card, .start-row):active .pet-avatar, .breed-option:active img { rotate: -7deg; }
+  .primary-btn:active > svg { translate: 4px 0; }
+  .pet-btn:active > svg { rotate: 45deg; }
+
+  :is(.pet-sheet, .breed-picker)[inert]::backdrop {
+    opacity: 0;
+    transition: opacity .14s;
+  }
+  .pet-sheet[open], .breed-picker[open] { animation: lift-paper .27s cubic-bezier(.18, .8, .22, 1); }
+  :is(.pet-sheet, .breed-picker)[open]::backdrop { animation: shade .22s ease-out; }
+  .breed-option[aria-pressed="true"]::before { animation: circle .34s .12s ease-out backwards; }
+  .breed-grid, .breed-missing { animation: settle .19s ease-out; }
+}
+
+@keyframes settle {
+  from { opacity: .3; translate: 0 12px; }
+}
+@keyframes underline {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes bounce {
+  0% { translate: 0 3px; scale: .96; }
+  43% { translate: 0 -3px; scale: 1.035; rotate: -3deg; }
+  73% { translate: 0 1px; }
+}
+
+@keyframes lift-paper {
+  from { translate: 0 min(22%, 110px); opacity: .35; }
+}
+@keyframes shade { from { opacity: 0; } }
+@keyframes circle {
+  from { clip-path: polygon(50% 50%, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0); }
+  50% { clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 50% 100%, 50% 100%, 50% 100%); }
+  to { clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*),
+  ::view-transition-image-pair(*), dialog::backdrop { animation: none !important; }
+}

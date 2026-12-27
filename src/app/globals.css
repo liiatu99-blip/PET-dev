@@ -1,0 +1,375 @@
+@import "tailwindcss" source(none);
+@source "../";
+
+@theme {
+  --color-ink: #211b18;
+  --color-brand: #211b18;
+  --color-muted: #645d57;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #fdfaf7;
+  --yellow: #ffda18;
+  --blue: #2369ed;
+  --line: #dfd7cf;
+  --rule: 1.5px dashed #d4c9be;
+  --field: #fffdfa;
+  --field-edge: #b8aca1;
+  --display: var(--title-face), var(--font-sans);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --gutter: clamp(16px, 5.13vw, 23px);
+  --nav-height: 84px;
+  --nav-space: calc(var(--nav-height) + var(--safe-bottom));
+  font-family: var(--font-sans);
+  background: #efece6;
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-block: 16px calc(var(--nav-space) + 20px);
+}
+
+body { margin: 0; }
+::selection { background: #ffe990; color: var(--color-ink); }
+/* 可点击区域归控件本身，避免 WebKit 将触点交给内部的装饰路径。 */
+:is(a,button,summary) svg.lucide { pointer-events: none; }
+button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, a, input, select, textarea { transition: background-color .15s, box-shadow .15s, transform .15s; }
+button:not(:disabled), summary, select { cursor: pointer; }
+button:disabled { opacity: .58; cursor: wait; }
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+input::placeholder, textarea::placeholder { color: #766e68; opacity: 1; }
+button, a { font: inherit; }
+svg { flex-shrink: 0; }
+h1, h2 { font-family: var(--display); font-weight: 800; }
+.app-frame {
+  min-height: max(100vh, 100dvh);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgb(58 37 10 / .055);
+}
+.page-inset { padding-inline: var(--gutter); }
+.family-shell { padding-block: var(--safe-top) calc(var(--nav-space) + 24px); }
+.brand, .scene {
+  display: block;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.brand { width: clamp(76px, 22vw, 98px); }
+.scene {
+  position: relative;
+  pointer-events: auto;
+  -webkit-touch-callout: none;
+}
+.scene img, .scene canvas {
+  width: 100%;
+  height: auto;
+  min-height: inherit;
+  max-height: inherit;
+  object-fit: contain;
+  pointer-events: none;
+}
+.scene canvas {
+  position: absolute;
+  top: -10%;
+  left: 0;
+  height: 120%;
+  max-height: none;
+  opacity: 0;
+}
+.scene[data-live] img { opacity: 0; }
+.scene[data-live] canvas { opacity: 1; }
+.scene:not([data-live]):active::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: 15%;
+  width: 30px;
+  height: 30px;
+  background: url("/pet-heart.webp") center / contain no-repeat;
+}
+
+/* 顶部铭牌和画面留出独立的位置，长家庭名不会盖住插画。 */
+.cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: clamp(14px, 4.6vw, 21px);
+  gap: 24px;
+}
+.family-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.family-name img, .profile-list img { width: 26px; height: 26px; flex: none; object-fit: contain; mix-blend-mode: multiply; }
+.cover-title { width: fit-content; margin-top: clamp(24px, 8vw, 36px); }
+.cover .cover-title h1 {
+  font-size: clamp(38px, 11.8vw, 52px);
+  font-weight: 800;
+  line-height: 1.16;
+}
+.cover--pets {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.cover--pets .cover-top { grid-column: 1 / -1; }
+.cover--pets .cover-title { margin: 0; }
+.cover--pets .scene {
+  width: 100%;
+  max-height: 210px;
+  justify-self: end;
+}
+.cover:where(:not(.cover--pets)) .scene {
+  width: calc(100% + 12px);
+  max-width: none;
+  margin: -13px -6px 0;
+}
+.cover--walks .scene { margin-top: clamp(18px, 4.5svh, 44px); min-height: min(48vw, 215px); }
+.cover--profile .scene { margin-top: clamp(-64px, -15vw, -46px); }
+.cover-copy { text-align: center; margin: clamp(32px, 6.3svh, 62px) 0 0; }
+.cover--walks + .cover-copy { margin-top: clamp(48px, 8svh, 90px); }
+.form-section h1, .cover-copy h2, .section-title {
+  font-size: clamp(30px, 9.15vw, 39px);
+  line-height: 1.32;
+}
+.cover-copy h2 { font-size: clamp(26px, 7.7vw, 33px); }
+.section-title { margin-top: 24px; }
+.subtext {
+  font-size: clamp(15px, 4.45vw, 18px);
+  margin-top: 10px;
+  color: var(--color-muted);
+  line-height: 1.65;
+}
+.cover-copy .primary-btn { margin-top: clamp(27px, 4.5svh, 44px); }
+.cover-copy .primary-btn svg { position: absolute; right: 18px; }
+.empty-content { margin-top: clamp(60px, 12svh, 130px); }
+
+/* 蜡笔边框的四个角独立缩放，标签和点击区域仍由按钮本身决定。 */
+.primary-btn, .pet-btn {
+  background: var(--yellow);
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  line-height: 1.3;
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--color-ink);
+  border: 2px solid var(--color-ink);
+  --corner: 14px;
+  border-radius: var(--corner);
+  border-image: url("/pet-button.webp") 55 fill / var(--corner);
+  background-clip: padding-box;
+  padding: 8px 12px;
+  font-size: 16px;
+  min-height: 44px;
+}
+.primary-btn, .pet-btn.wide {
+  width: 100%;
+  min-height: 56px;
+  --corner: 18px;
+  font-size: 20px;
+}
+.pet-btn.wide { font-size: 18px; min-height: 52px; }
+.primary-btn > svg { margin-inline-start: 4px; stroke-width: 2.35; }
+.pet-btn.secondary, .profile-list + form .text-link {
+  color: var(--color-ink);
+  background: transparent;
+  box-shadow: none;
+  border: 1.8px solid #65594f;
+}
+.primary-btn:active, .pet-btn:active { transform: translateY(2px); box-shadow: none; }
+.text-link { font-weight: 650; color: var(--color-ink); }
+.form-error { margin-top: 10px; color: #ac2318; font-size: 14px; line-height: 1.5; }
+
+/* 登录的 PET 字标在小狗背上，建家后用单独的小字标。 */
+.entry-screen { padding-block: var(--safe-top) calc(16px + var(--safe-bottom)); }
+.entry-cover .scene { width: 100%; }
+.entry-cover:not(.entry-cover--family) {
+  padding-top: clamp(16px, 3.3svh, 37px);
+  margin-inline: calc(7px - var(--gutter));
+}
+.login-art { position: relative; }
+.login-art .scene { max-height: 38svh; }
+/* 只换小狗的眼睛和小鸟的翅膀，和原图共用画幅，保持移动端缩放时对齐。 */
+.login-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/pet-privacy.webp") center / contain no-repeat;
+  pointer-events: none;
+  opacity: 0;
+}
+.entry-screen:has(input[name="password"]:focus, .eye[aria-pressed="true"]) .login-art:not(:has([data-live]))::after {
+  opacity: 1;
+}
+.entry-cover--family .scene { margin-top: 11px; max-height: 32svh; }
+.entry-cover--family .text-link { font-size: 16px; }
+.form-section { margin-top: clamp(26px, 4.65svh, 48px); }
+.entry-cover--family + .form-section { margin-top: clamp(20px, 3.45svh, 36px); }
+.entry-form { margin-top: clamp(21px, 3.4svh, 35px); }
+.field + .field { margin-top: clamp(16px, 2.65svh, 27px); }
+.field label { font-size: 17px; font-weight: 650; margin-bottom: 9px; line-height: 1.45; }
+.input-row {
+  min-height: 54px;
+  padding: 0 10px 0 16px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1.6px var(--field-edge);
+  border-radius: 13px;
+  transition: box-shadow .16s;
+}
+.input-row:focus-within { box-shadow: inset 0 0 0 2px var(--color-ink); }
+.input-row input {
+  font-size: 17px;
+  min-height: inherit;
+  outline: none;
+  background: transparent;
+}
+.eye svg { width: 24px; height: 24px; }
+.entry-form .primary-btn { margin-top: clamp(26px, 4.4svh, 41px); font-size: 22px; }
+.entry-form .form-error + .primary-btn { margin-top: 14px; }
+.auth-switch { margin-top: clamp(16px, 2.45svh, 25px); font-size: 16px; }
+.auth-switch .text-link { display: inline-block; position: relative; padding: 11px 3px; }
+.auth-switch .text-link::after, .pet-tabs a[aria-current]::after, .type-choices [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 15px;
+  background: url("/pet-underline.webp") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.auth-switch .text-link::after { bottom: 2px; height: 11px; }
+
+/* 家庭账号 */
+.profile-list { margin-top: 18px; }
+.profile-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding-block: 19px;
+  border-bottom: var(--rule);
+}
+.profile-list dt { flex: none; display: flex; align-items: center; gap: 12px; font-weight: 650; }
+.profile-list dd { max-width: 100%; color: var(--color-muted); overflow-wrap: anywhere; }
+.profile-list > div:last-child dd { word-break: break-all; }
+.profile-list + form .text-link {
+  display: block;
+  border-radius: 15px;
+  width: 100%;
+  min-height: 55px;
+  font: 800 19px var(--display);
+  margin-top: clamp(28px, 4.5svh, 46px);
+}
+
+.bottom-nav {
+  border-top: 1px solid var(--line);
+  padding-bottom: var(--safe-bottom);
+  background: var(--paper);
+}
+.bottom-nav a {
+  gap: 1px;
+  position: relative;
+  height: var(--nav-height);
+  padding-bottom: 6px;
+  font: 800 15px/1.25 var(--display);
+}
+.bottom-nav a[aria-current]::after {
+  position: absolute;
+  content: "";
+  width: 46px;
+  height: 10px;
+  bottom: 4px;
+  background: url("/pet-underline.webp") center / 100% 100% no-repeat;
+}
+.bottom-nav a:focus-visible { outline-offset: -4px; }
+.nav-icon {
+  width: 45px;
+  height: 43px;
+  background: url("/pet-nav.webp") 0 0 / 400% 200% no-repeat;
+  mix-blend-mode: multiply;
+  transition: transform .15s;
+}
+.bottom-nav [aria-current] .nav-icon { background-position-y: 100%; }
+.bottom-nav a:active .nav-icon { transform: scale(.93); }
+@media (hover: hover) {
+  .primary-btn:hover, .pet-btn:hover { filter: brightness(.966); }
+  .pet-btn.secondary:hover, .profile-list + form .text-link:hover { background: #f7f1e9; }
+  .family-name[href]:hover, .entry-cover--family .text-link:hover { text-decoration: underline; text-underline-offset: .3em; }
+  .bottom-nav a:hover .nav-icon { transform: translateY(-2px); }
+}
+@media (max-width: 365px) {
+  .family-name { font-size: 14px; gap: 5px; }
+  .family-name svg { width: 19px; }
+  .cover--pets { gap: 6px; }
+  .profile-list dd { font-size: 15px; }
+}
+@media (max-height: 775px) {
+  :root { --nav-height: 68px; }
+  .nav-icon { width: 30px; height: 30px; }
+  .entry-cover:not(.entry-cover--family) { padding-top: 17px; }
+  .login-art .scene { max-height: 35svh; }
+  .entry-cover--family .scene { max-height: 28svh; }
+  .form-section, .entry-cover--family + .form-section { margin-top: 21px; }
+  .entry-form { margin-top: 19px; }
+  .field + .field { margin-top: 15px; }
+  .entry-form .primary-btn { margin-top: 23px; }
+  .cover--care .scene { max-height: 32svh; margin-top: -14px; }
+  .cover--profile .scene { max-height: 32svh; margin-top: -45px; }
+  .cover-title { margin-top: 12px; }
+  .profile-list > div { padding-block: 14px; }
+}
+@media (max-height: 650px) {
+  .entry-cover:not(.entry-cover--family) { padding-top: 14px; }
+  .login-art .scene { max-height: 31svh; }
+  .entry-cover--family .scene { max-height: 22svh; margin-top: 0; }
+  .form-section, .entry-form, .entry-cover--family + .form-section { margin-top: 12px; }
+  .field + .field { margin-top: 10px; }
+  .input-row { min-height: 45px; }
+  .field label { margin-bottom: 5px; font-size: 16px; }
+  .entry-form .primary-btn { margin-top: 18px; min-height: 48px; }
+  .auth-switch { margin-top: 5px; }
+  .profile-list { margin-top: 4px; }
+  .cover--profile .scene { max-height: 30svh; margin-top: -38px; }
+  .profile-list > div { padding-block: 11px; }
+  .profile-list + form .text-link { min-height: 47px; margin-top: 15px; }
+}
+@media (forced-colors: active) {
+  .auth-switch .text-link, [aria-current], [aria-pressed="true"] { text-decoration: underline; }
+  .input-row, .species-choices button { outline: 1px solid ButtonText; }
+  .primary-btn, .pet-btn { border-image: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .primary-btn:active, .pet-btn:active, .bottom-nav a:is(:active,:hover) .nav-icon { transform: none; }
+}
+
+.join-switch { width: 100%; margin-top: 12px; min-height: 48px; color: #1b56bc; font-weight: 650; }
+.join-preview { margin-bottom: 18px; line-height: 1.7; overflow-wrap: anywhere; }
+
+.family-channel summary { padding: 10px 0; line-height: 24px; font-weight: 600; font-size: 15px; color: var(--color-muted); }
+.family-channel { margin-top: 6px; }
+.family-channel:not([open]) + .primary-btn { margin-top: 12px; }
+
+.forgot-link { color: #174fae; display: flex; align-items: center; justify-content: center; min-height: 44px; width: fit-content; margin: 4px auto 0; padding: 0 8px; font-size: 15px; font-weight: 650; }
+.forgot-link + .auth-switch, form:has(.forgot-link) + .auth-switch { margin-top: 0; }
+.auth-success { color: #2e6125; margin-top: 9px; font-size: 16px; }
+.recover p { overflow-wrap: anywhere; }
+.entry-screen:has(.recover) .login-art { width: min(59%, 225px); }
+.entry-screen:has(.recover) .entry-form { margin-top: 14px; }
+.entry-screen:has(.recover) .field + .field { margin-top: 12px; }

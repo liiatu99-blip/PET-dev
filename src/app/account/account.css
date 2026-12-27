@@ -1,0 +1,19 @@
+.account-pair, .account-choice { display: flex; align-items: center; gap: 16px; overflow-wrap: anywhere; text-align: left; }
+.account-pair { margin: 20px 0 28px; gap: 14px; }
+.account-pair img { object-fit: contain; width: 23%; mix-blend-mode: multiply; }
+.account-pair strong { font: 800 23px/1.4 var(--display); }
+.account-pair p { font-size: 15px; margin-top: 3px; color: var(--color-muted); }
+.account-choice { width: 100%; border-top: var(--rule); padding: 19px 4px; font-size: 18px; font-weight: 700; }
+.account-choice > svg:last-child { margin-left: auto; }
+.account-choice small, .account-form small { display: block; font-weight: 400; font-size: 14px; color: var(--color-muted); margin-top: 4px; }
+.account-form { margin-top: 18px; }
+.account-form > p { font-size: 15px; line-height: 1.62; overflow-wrap: anywhere; }
+.account-form .field, .account-form > label { margin-top: 14px; }
+.account-form .field label { font-size: 16px; margin-bottom: 5px; }
+.account-form .input-row { min-height: 46px; }
+.account-form select { background: var(--field); border: 1.5px solid var(--field-edge); border-radius: 12px; font-size: 16px; height: 46px; padding-inline: 12px; }
+.account-form .primary-btn { margin-top: 18px; font-size: 19px; }
+.account-impact { color: #8a291c; margin-bottom: 10px; }
+.account-delete, .account-cancel { min-height: 48px; width: 100%; font-size: 17px; font-weight: 700; }
+.account-delete { background: #992e20; color: white; border-radius: 14px; margin-top: 20px; }
+.account-cancel { margin-top: 5px; }
