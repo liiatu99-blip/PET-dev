@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Plus, History } from "lucide-react";
 import { dailyPlan, logValue } from "@/lib/care/plan";
 import { displayTime, type CareLog } from "@/lib/pets/history";
@@ -96,7 +97,8 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
   const [feedback, setFeedback] = useState("");
   const [action, setAction] = useState("");
   const names = new Map(units.map((pet) => [pet.id, pet.name]));
-  const focus = chosen === "" || (chosen && names.has(chosen)) ? chosen : units[0]?.id ?? "";
+  const fromNotification = useSearchParams().get("view") === "family";
+  const focus = fromNotification ? "" : chosen === "" || (chosen && names.has(chosen)) ? chosen : units[0]?.id ?? "";
   const focusName = names.get(focus) ?? "";
   const plan = dailyPlan(day, tasks, logs, focus);
   const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -104,8 +106,29 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
   const path = focus ? "/pets/" + focus : "/pets";
   const latest = plan.completed[0];
   const done = plan.total > 0 && !plan.pending.length;
-  const elsewhere = focus && !plan.pending.length && units.length > 1
-    ? dailyPlan(day, tasks, logs, "").pending.length : 0;
+  const family = focus && units.length > 1 ? dailyPlan(day, tasks, logs, "") : plan;
+  const elsewhere = focus && !plan.pending.length ? family.pending.length : 0;
+
+  function select(id: string) {
+    remember(id);
+    if (fromNotification) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("view");
+      window.history.replaceState(null, "", url);
+    }
+    clearError();
+    setFeedback("");
+  }
+
+  // 系统通知只携带全家视图标志。复用当前照护页时不关闭正在填写的表单。
+  const showFamily = useEffectEvent(() => select(""));
+  useEffect(() => {
+    function receive(event: MessageEvent) {
+      if (event.data === "pet:show-family") showFamily();
+    }
+    navigator.serviceWorker?.addEventListener("message", receive);
+    return () => navigator.serviceWorker?.removeEventListener("message", receive);
+  }, []);
 
   useEffect(() => {
     if (!feedback) return;
@@ -167,7 +190,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
   }} />;
   return (
     <div className="daily pets">
-      <PetPicker units={units} focus={focus} select={(id) => { remember(id); clearError(); setFeedback(""); }} />
+      <PetPicker units={units} focus={focus} select={select} />
       {Array.from(focusName).length > 3 && <p className="care-focus">正在照护 · <b>{focusName}</b></p>}
       <div className="care-heading">
         <h2>今日待办</h2>
@@ -178,7 +201,8 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
           onClick={() => { clearError(); setModal({ tasks: backfill, backfill: true }); }}>
           <History size={17} />补记
         </button>
-        <Reminders storage={storage} tasks={tasks} day={day} pending={plan.pending} time={time} offline={offline} />
+        <Reminders storage={storage} tasks={tasks} day={day} pending={family.pending} time={time}
+          paused={offline || checking} names={names} focus={focus} showFamily={() => select("")} />
       </div>
       {checking && <p role="status" className="care-caption">正在核对家人的记录…</p>}
       {offline && <p className="form-error" role="status">暂时无法同步。联网后会自动核对，请先和家人确认。</p>}
@@ -211,9 +235,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
             <div>
               <strong>{done ? (elsewhere ? names.get(focus) + "今天的计划都完成啦！" : "今天的计划都完成啦！")
                 : plan.active.length ? "今天没有固定安排" : "还没有照护安排"}</strong>
-              {elsewhere > 0 && <button type="button" className="care-elsewhere" onClick={() => {
-                clearError(); remember(""); setFeedback("");
-              }}>全家还有 {elsewhere} 项待办<ChevronRight size={16} /></button>}
+              {elsewhere > 0 && <button type="button" className="care-elsewhere" onClick={() => select("")}>全家还有 {elsewhere} 项待办<ChevronRight size={16} /></button>}
               {!plan.active.length && <Link href={path} transitionTypes={["forward"]}>
                 {focus ? "添加照护模板" : "选择档案，添加照护模板"}<ChevronRight size={16} />
               </Link>}

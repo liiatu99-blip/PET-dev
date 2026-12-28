@@ -1,23 +1,33 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, HousePlus, UsersRound } from "lucide-react";
 import { createFamily, type FamilyState } from "@/app/actions";
 import { joinFamily } from "@/app/family-actions";
 import { Field } from "./fields";
 
-function CreateForm() {
+type Switch = { choose: (joining: boolean) => void };
+
+function FamilyPaths({ joining, pending, choose }: Switch & { joining: boolean; pending: boolean }) {
+  return (
+    <div className="family-paths" role="group" aria-label="家庭入口">
+      <button type="button" aria-pressed={!joining} disabled={pending} onClick={() => choose(false)}>
+        <HousePlus size={19} aria-hidden="true" />新建家庭
+      </button>
+      <button type="button" aria-pressed={joining} disabled={pending} onClick={() => choose(true)}>
+        <UsersRound size={19} aria-hidden="true" />加入家庭
+      </button>
+    </div>
+  );
+}
+
+function CreateForm({ choose }: Switch) {
   const [state, action, pending] = useActionState<FamilyState, FormData>(createFamily, {});
   return (
     <form action={action} noValidate className="entry-form" aria-busy={pending}>
+      <FamilyPaths joining={false} pending={pending} choose={choose} />
       <Field name="name" label="家庭名称" type="text" required maxLength={50}
         autoComplete="off" placeholder="例如，年糕一家" defaultValue={state.name} readOnly={pending} />
-      <details className="family-channel" open={state.channel ? true : undefined}>
-        <summary>有渠道邀请码？</summary>
-        <Field name="channel" label="渠道邀请码（选填）" type="text" maxLength={64}
-        autoComplete="off" autoCapitalize="none" placeholder="没有可留空"
-        defaultValue={state.channel} readOnly={pending} />
-      </details>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
       <button className="primary-btn" type="submit" disabled={pending}>
         {pending ? "正在创建…" : "创建家庭"}
@@ -27,12 +37,13 @@ function CreateForm() {
   );
 }
 
-function JoinForm() {
+function JoinForm({ choose }: Switch) {
   const [state, action, pending] = useActionState(joinFamily, {});
   const [code, setCode] = useState("");
   const [alias, setAlias] = useState("");
   return (
     <form className="entry-form" noValidate action={action} aria-busy={pending}>
+      <FamilyPaths joining pending={pending} choose={choose} />
       {state.invite ? <>
         <input type="hidden" name="code" value={code} />
         <input type="hidden" name="invite" value={state.invite} />
@@ -56,11 +67,8 @@ export function FamilyForm() {
   return (
     <>
       <h1>{joining ? "加入家庭" : "创建家庭"}</h1>
-      <p className="subtext">{joining ? "请户主在「我的」里邀请你。" : "先给小家起个名字，再选宠物和照护安排。"}</p>
-      {joining ? <JoinForm /> : <CreateForm />}
-      <button type="button" className="join-switch" onClick={() => setJoining(!joining)}>
-        {joining ? "返回创建家庭" : "已有家庭邀请码？加入家庭"}
-      </button>
+      <p className="subtext">{joining ? "请粘贴户主发来的家庭邀请码。" : "有邀请码？请选择「加入家庭」。"}</p>
+      {joining ? <JoinForm choose={setJoining} /> : <CreateForm choose={setJoining} />}
     </>
   );
 }

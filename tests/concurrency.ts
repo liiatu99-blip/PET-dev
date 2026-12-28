@@ -101,6 +101,9 @@ export async function concurrentHandovers() {
         VALUES($1,$2,'换水','daily'),($1,$2,'梳毛','custom') RETURNING id,revision,schedule_cron`, [home.id, pet.id]);
     const daily = tasks.find((item) => item.schedule_cron === "daily");
     const custom = tasks.find((item) => item.schedule_cron === "custom");
+    // 同一天早些时候按需记录过，家人与托管人仍应能竞争唯一的计划记录。
+    await root.query(`INSERT INTO public.care_logs(household_id,pet_unit_id,template_id,task_date,executor_name,on_demand)
+      VALUES($1,$2,$3,(now() AT TIME ZONE 'Asia/Shanghai')::date,'家人',true)`, [home.id, pet.id, daily.id]);
     await owner.query(`SELECT public.issue_handover($1,$2,'栗子','猫','小夏',now()+interval '1 hour',$3,$4,NULL)`,
       [home.id, pet.id, tasks.map((item) => item.id), tasks.map((item) => item.revision)]);
     const { rows: [grant] } = await root.query(
@@ -127,8 +130,9 @@ export async function concurrentHandovers() {
     const queued = assert.rejects(save(b, custom.id), { code: "PT410" });
     await owner.query("COMMIT");
     await queued;
-    const records = await root.query("SELECT id FROM public.care_logs WHERE household_id=$1", [home.id]);
-    assert.equal(records.rowCount, 2);
+    const records = await root.query("SELECT on_demand FROM public.care_logs WHERE household_id=$1", [home.id]);
+    assert.equal(records.rowCount, 3);
+    assert.equal(records.rows.filter((row) => !row.on_demand).length, 1);
     console.log("通过 托管单次接收、家庭与托管同时打卡、重试去重、撤销与提交互斥");
   } finally {
     await Promise.allSettled([owner.end(), a.end(), b.end()]);

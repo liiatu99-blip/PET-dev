@@ -131,7 +131,7 @@ export function ReminderSettings({ device, raw, tasks, close, saved }: Props) {
             <button type="button" className="pet-switch" role="switch" aria-label="开启首页提醒" disabled={pending}
               aria-checked={enable} onClick={() => setEnable(!enable)}>{enable ? "已开启" : "未开启"}</button>
           </div>
-          <small>打开照护页时提示当前清单里到点的事。</small>
+          <small>在照护页提醒全家到点的任务。推迟 15 分钟只影响本机首页的这一项。</small>
         </div>
         <div>
           <div className="pet-row">

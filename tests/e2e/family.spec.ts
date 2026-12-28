@@ -9,7 +9,10 @@ async function openGuest(page: Page, guest: { email: string; password: string })
   await input(page, "password").fill(guest.password);
   await button(page, "登录").click();
   await expect(page.locator("h1")).toHaveText("创建家庭");
-  await button(page, "已有家庭邀请码？加入家庭").click();
+  await button(page, "加入家庭").click();
+  await expect(input(page, "name")).toHaveCount(0);
+  await expect(input(page, "channel")).toHaveCount(0);
+  await capture(page, "family-join");
 }
 
 test("两人加入和移除，面对同一顿饭只有一条有效记录", async ({ page, browser, family, baseURL }) => {

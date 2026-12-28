@@ -1,0 +1,46 @@
+-- 在 SQL Editor 由数据库所有者运行，只核对，不建立账号、不修改数据、不返回明文邀请码。
+BEGIN READ ONLY;
+DO $verify$
+DECLARE
+  task regprocedure;
+BEGIN
+  IF to_regclass('auth.users') IS NULL OR to_regclass('auth.sessions') IS NULL OR
+    to_regprocedure('public.claim_pet_reminders()') IS NULL THEN
+    RAISE EXCEPTION '请检查 Supabase Auth 和截至 011 的基础迁移';
+  END IF;
+  IF to_regclass('pet_private.form_receipts') IS NULL OR
+     to_regprocedure('public.create_pet_once(uuid,uuid,jsonb,numeric,text)') IS NULL OR
+     to_regprocedure('public.create_care_templates(uuid,uuid,uuid,jsonb,boolean)') IS NULL OR
+     NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='public.pet_units'::regclass
+       AND attname='revision' AND attnotnull AND NOT attisdropped) OR
+     NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='public.pet_units'::regclass
+       AND tgname='refresh_pet_revision' AND tgenabled<>'D') THEN
+    RAISE EXCEPTION '缺少或未完整应用 012_form_safety.sql';
+  END IF;
+  IF to_regprocedure('pet_private.is_family_invite(text)') IS NULL THEN
+    RAISE EXCEPTION '缺少 013_care_integrity.sql';
+  END IF;
+  IF to_regprocedure('public.pet_history_page(uuid,uuid,uuid,text,boolean,boolean)') IS NULL OR
+     to_regprocedure('public.pet_trend_points(uuid,uuid,integer)') IS NULL THEN
+    RAISE EXCEPTION '缺少 014_history_pages.sql';
+  END IF;
+  IF EXISTS (SELECT FROM pg_class c WHERE c.oid IN ('public.pet_units'::regclass,
+      'public.care_logs'::regclass,'public.unit_transfers'::regclass,'public.care_templates'::regclass,
+      'public.households'::regclass,'public.household_members'::regclass,'pet_private.form_receipts'::regclass)
+    AND NOT c.relrowsecurity) THEN RAISE EXCEPTION '家庭表 RLS 未全部启用'; END IF;
+  FOREACH task IN ARRAY ARRAY['public.pet_history_page(uuid,uuid,uuid,text,boolean,boolean)'::regprocedure,
+      'public.pet_trend_points(uuid,uuid,integer)'::regprocedure] LOOP
+    IF has_function_privilege('anon',task,'EXECUTE') OR NOT has_function_privilege('authenticated',task,'EXECUTE') OR
+      (SELECT prosecdef FROM pg_proc WHERE oid=task) THEN RAISE EXCEPTION '请检查历史读取函数的执行权限'; END IF;
+  END LOOP;
+  FOREACH task IN ARRAY ARRAY['public.handover_session(text,text,text,uuid,uuid,date,text)'::regprocedure,
+      'public.claim_pet_reminders()'::regprocedure] LOOP
+    IF has_function_privilege('anon',task,'EXECUTE') OR has_function_privilege('authenticated',task,'EXECUTE') OR
+       NOT has_function_privilege('service_role',task,'EXECUTE') THEN RAISE EXCEPTION '请检查托管和系统提醒的执行权限'; END IF;
+  END LOOP;
+END
+$verify$;
+SELECT 'PET 014' AS installed,
+  count(*) FILTER (WHERE pet_private.is_family_invite(source_channel)) AS possible_legacy_invite_channels
+FROM public.households;
+COMMIT;

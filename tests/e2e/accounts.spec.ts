@@ -133,10 +133,14 @@ test("邮箱注册后新建家庭，选择常用任务，回首页继续照护",
     await input(page, "password").fill("Test-" + randomUUID());
     await button(page, "注册").click();
     await expect(page.locator("h1")).toHaveText("创建家庭");
-    await expect(input(page, "channel")).not.toBeVisible();
+    await expect(input(page, "channel")).toHaveCount(0);
+    await expect(input(page, "code")).toHaveCount(0);
+    await capture(page, "family-create");
+    await input(page, "name").fill("abcdef01-23456789 fedcba98");
+    await button(page, "创建家庭").click();
+    await expect(page.locator("form").getByRole("alert")).toContainText("加入家庭");
+    await expect(input(page, "name")).toHaveValue("");
     await input(page, "name").fill("一方小家");
-    await page.locator(".family-channel summary").click();
-    await input(page, "channel").fill(source);
     await button(page, "创建家庭").click();
     await expect(page.getByText("家里有谁呀？")).toBeVisible();
     await button(page, "水族").click();
@@ -148,8 +152,18 @@ test("邮箱注册后新建家庭，选择常用任务，回首页继续照护",
     await page.waitForLoadState("networkidle");
     await page.reload();
     await expect(page.locator(".care-entries")).toContainText("喂食");
-    expect((await db.query("SELECT id FROM public.households WHERE source_channel=$1", [source])).rowCount).toBe(1);
+    const result = await db.query(
+      `SELECT h.source_channel FROM public.households h JOIN public.household_members m ON m.household_id=h.id
+        JOIN auth.users u ON u.id=m.user_id WHERE u.email=$1 AND m.role='owner'`, [email]);
+    expect(result.rows).toEqual([{ source_channel: "direct" }]);
   } finally {
-    try { await cleanupFamilies(db, source, [email]); } finally { await db.end(); }
+    try {
+      // 仅给本用例通过网页新建的家庭补上测试清理标记。
+      await db.query(
+        `UPDATE public.households h SET source_channel=$1 FROM public.household_members m, auth.users u
+         WHERE h.id=m.household_id AND m.user_id=u.id AND u.email=$2 AND m.role='owner' AND h.source_channel='direct'`,
+        [source, email]);
+      await cleanupFamilies(db, source, [email]);
+    } finally { await db.end(); }
   }
 });

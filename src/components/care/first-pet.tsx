@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
-import { firstPlan } from "@/lib/care/first";
+import { firstPlan, mealOptions } from "@/lib/care/first";
 import { speciesArt, unitTypes, weekdays, type UnitType } from "@/lib/pets/model";
 import { Avatar } from "../pets/summary";
 import { useSubmit } from "../pets/use-submit";
@@ -11,14 +11,27 @@ import { useSubmit } from "../pets/use-submit";
 const names: Record<UnitType, string> = { individual: "比如，年糕", group: "比如，灯鱼群", habitat: "比如，客厅草缸" };
 const groups = ["一只", "一群", "生活环境"];
 
-function FirstTasks({ kind, species }: { kind: UnitType; species: string }) {
-  const plan = firstPlan(species, kind);
+function FirstTasks({ kind, species, pending, clearError }: {
+  kind: UnitType; species: string; pending: boolean; clearError: () => void;
+}) {
+  const [count, setCount] = useState<number>();
+  const { tasks, meals } = firstPlan(species, kind, count);
+  const [times, setTimes] = useState<Record<string, string>>({});
   const [skip, setSkip] = useState<string[]>([]);
   return (
-    <fieldset className="first-tasks">
+    <fieldset className="first-tasks" disabled={pending} onChange={clearError}>
       <legend>想记下哪些事？</legend>
       <small>时间可以改，也可以取消勾选。</small>
-      {plan.map((task, i) => {
+      {meals > 0 && <div className="first-meals">
+        <input type="hidden" name="meals" value={meals} />
+        <strong>每天喂几次？</strong>
+        <div role="group" aria-label="每日喂食次数">
+          {mealOptions.map((label, index) => <button key={label} type="button" aria-pressed={meals === index + 1}
+            onClick={() => { setCount(index + 1); clearError(); }}>{label}</button>)}
+        </div>
+        {meals > 1 && <small>每一餐单独勾选、单独提醒。</small>}
+      </div>}
+      {tasks.map((task, i) => {
         const checked = !skip.includes(task.title);
         const cycle = task.weekday ? "周" + weekdays[task.weekday - 1] : task.schedule_cron === "custom" ? "按需" : "每日";
         return (
@@ -30,7 +43,8 @@ function FirstTasks({ kind, species }: { kind: UnitType; species: string }) {
               <span>{task.title}<small>{cycle}{task.unit_label && " · " + task.unit_label}</small></span>
             </label>
             {task.planned_time && <input type="time" name={"time-" + i} aria-label={task.title + "时间"}
-              defaultValue={task.planned_time} disabled={!checked} />}
+              value={times[task.title] ?? task.planned_time} onChange={(e) => setTimes({ ...times, [task.title]: e.target.value })}
+              disabled={!checked} />}
           </div>
         );
       })}
@@ -93,7 +107,8 @@ export function FirstPet({ home, created }: { home: string; created: (id: string
             <input name="name" autoComplete="off" placeholder={names[kind]} value={name}
               onChange={(e) => { setName(e.target.value); clearError(); }} readOnly={pending} required maxLength={50} />
           </label>
-          <FirstTasks key={kind + firstPlan(species, kind).map((item) => item.title).join()} kind={kind} species={species} />
+          <FirstTasks key={kind + firstPlan(species, kind).tasks.map((item) => item.title).join()}
+            kind={kind} species={species} pending={pending} clearError={clearError} />
           {error && <p role="alert" className="form-error">{error}</p>}
           <button className="primary-btn" type="submit" disabled={pending}>
             {pending ? "正在建档…" : <>建档并查看今天<ArrowRight size={22} /></>}

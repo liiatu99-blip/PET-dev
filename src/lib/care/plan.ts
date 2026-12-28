@@ -21,11 +21,16 @@ export function isScheduled(task: CareTemplate, day: string) {
   return task.schedule_cron === "daily" || task.schedule_cron === null;
 }
 
+// 以记录发生时的类型为准。按需记录可以出现在今天的流水中，但不能抵扣计划。
+export function isPlanCompletion(log: CareLog, day: string) {
+  return log.task_date === day && !log.voided_at && !log.on_demand;
+}
+
 export function dailyPlan(day: string, tasks: CareTemplate[], logs: CareLog[], petId: string) {
   const matches = (row: { pet_unit_id: string | null }) => !!row.pet_unit_id && (!petId || row.pet_unit_id === petId);
   const active = tasks.filter((task) => task.is_active && matches(task));
   const completed = logs.filter((log) => matches(log) && !log.voided_at && log.task_date === day);
-  const done = new Set(completed.map((log) => log.template_id));
+  const done = new Set(completed.filter((log) => isPlanCompletion(log, day)).map((log) => log.template_id));
   const scheduled = active.filter((task) => isScheduled(task, day));
   const pending = scheduled.filter((task) => !done.has(task.id)).sort((a, b) =>
     (a.planned_time || "24:00").localeCompare(b.planned_time || "24:00"));

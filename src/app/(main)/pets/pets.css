@@ -244,6 +244,17 @@
 .pet-graph { height: 162px; min-width: 0; font-size: 14px; overflow-wrap: normal; }
 .trend-box .pet-section-heading { margin-block: 15px 12px; }
 .trend-box { padding-bottom: 6px; }
+.trend-period, .history-pages { display: flex; gap: 8px; margin: 0 0 12px; }
+.trend-period a, .history-pages a, .history-latest {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px 15px 14px 13px; font-size: 15px; font-weight: 650;
+}
+.trend-period a { flex: 1; color: var(--color-muted); }
+.trend-period a[aria-current] { color: var(--color-ink); background: #ffea93; }
+.trend-note { color: var(--color-muted); font-size: 14px; text-align: center; margin-top: 6px; }
+.history-pages a { flex: 1; border: 1.5px solid var(--field-edge); }
+.history-latest { color: #174fae; }
+#records { scroll-margin-top: 12px; }
 
 /* 建档表单与弹层共用的输入控件 */
 .form-toolbar {

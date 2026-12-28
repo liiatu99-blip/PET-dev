@@ -1,4 +1,4 @@
-// 对齐 supabase/migrations/001 至 011。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
+// 对齐 supabase/migrations/001 至 014。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -596,6 +596,20 @@ export type Database = {
       };
     };
     Functions: {
+      pet_history_page: {
+        Args: { p_home: string; p_pet: string; p_cursor?: string | null; p_kind?: "log" | "move" | null;
+          p_newer?: boolean; p_moves_only?: boolean };
+        Returns: { kind: "log" | "move"; entry_id: string; corrected: boolean }[];
+      };
+      pet_trend_points: {
+        Args: { p_home: string; p_pet: string; p_days?: 0 | 30 | 90 };
+        Returns: {
+          id: string; template_id: string | null; task_date: string; created_at: string | null;
+          logged_at: string | null; measurement: "weight" | null; unit_label: string | null;
+          value_number: number; on_demand: boolean; record_type: "boolean" | "number" | "text" | null;
+          template_title: string | null; series_count: number;
+        }[];
+      };
       issue_handover: {
         Args: {
           p_home: string; p_pet: string; p_pet_name: string; p_species: string; p_caregiver: string;

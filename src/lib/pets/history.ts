@@ -1,5 +1,5 @@
 import { weightIn } from "./growth";
-import type { TableRow } from "@/types/database";
+import type { Database, TableRow } from "@/types/database";
 import type { CareTemplate, Habitat } from "./model";
 
 export type Transfer = Pick<TableRow<"unit_transfers">,
@@ -8,7 +8,12 @@ export type CareLog = Pick<TableRow<"care_logs">,
   "id" | "template_id" | "task_date" | "value_text" | "value_number" | "habitat_snapshot_id" | "created_at" | "executor_name"
   | "pet_unit_id" | "executor_user_id" | "template_title" | "unit_label" | "habitat_name" | "record_type"
   | "voided_at" | "superseded_by" | "logged_at" | "on_demand" | "measurement" | "handover_grant_id">;
-export type Trend = { id: string; title: string; unit: string; points: { date: string; value: number }[] };
+export type HistoryKeys = Database["public"]["Functions"]["pet_history_page"]["Returns"];
+export type TrendRange = "30" | "90" | "all";
+type Reading = Pick<CareLog, "id" | "template_id" | "task_date" | "created_at" | "logged_at" | "measurement"
+  | "unit_label" | "value_number" | "on_demand" | "record_type" | "template_title">
+  & { voided_at?: string | null; series_count?: number };
+export type Trend = { id: string; title: string; unit: string; total?: number; points: { date: string; value: number }[] };
 
 export function habitatNames(habitats: Habitat[]) {
   return new Map(habitats.map(({ id, name }) => [id, name]));
@@ -30,10 +35,11 @@ export function displayTime(instant: string | null) {
   return dateFormatter.format(new Date(instant)).replaceAll("/", "-");
 }
 
-export function timeline(logs: CareLog[], moves: Transfer[], templates: CareTemplate[], habitats: Habitat[]) {
+export function timeline(logs: CareLog[], moves: Transfer[], templates: CareTemplate[], habitats: Habitat[], keys?: HistoryKeys) {
   const names = habitatNames(habitats);
   const byId = new Map(templates.map((t) => [t.id, t]));
   const corrections = new Set(logs.map((log) => log.superseded_by));
+  for (const key of keys ?? []) if (key.corrected) corrections.add(key.entry_id);
   const events = logs.map((log) => {
     const template = log.template_id ? byId.get(log.template_id) : null;
     const unit = log.record_type ? log.unit_label : template?.unit_label;
@@ -54,12 +60,17 @@ export function timeline(logs: CareLog[], moves: Transfer[], templates: CareTemp
     id: move.id, at: move.transferred_at, title: moveTitle(move, names), note: move.note,
     inserted: move.transferred_at, snapshot: null, kind: "move" as const,
   }));
+  if (keys) {
+    // 按数据库游标顺序还原。浏览器的毫秒时间戳无法区分同一毫秒内的两次操作。
+    const byKey = new Map([...events, ...transfers].map((item) => [item.kind + item.id, item]));
+    return keys.map((key) => byKey.get(key.kind + key.entry_id)).filter((item) => item !== undefined);
+  }
   const timestamp = (date: string | null) => date ? Date.parse(date) : -Infinity;
   return [...events, ...transfers].sort((a, b) => timestamp(b.at) - timestamp(a.at) ||
     timestamp(b.inserted) - timestamp(a.inserted) || b.id.localeCompare(a.id));
 }
 
-export function trends(logs: CareLog[], templates: CareTemplate[]): Trend[] {
+export function trends(logs: Reading[], templates: CareTemplate[], previousWeightUnit?: string): Trend[] {
   const series = new Map<string, Trend>();
   // 先按实际时刻排序，再格式化到分钟。同一分钟内连续记录也保持先后顺序。
   const order = (a: string, b: string) => Date.parse(a) - Date.parse(b) || a.localeCompare(b);
@@ -68,7 +79,9 @@ export function trends(logs: CareLog[], templates: CareTemplate[]): Trend[] {
     order(a.logged_at ?? a.task_date, b.logged_at ?? b.task_date) || b.id.localeCompare(a.id));
   const latest = ascending.findLast((log) => log.measurement === "weight");
   const weightUnit = latest?.unit_label === "克" || latest?.unit_label === "g" ? "克" : "千克";
-  if (latest) series.set("weight", { id: "weight", title: "体重", unit: weightUnit, points: [] });
+  if (latest || previousWeightUnit) series.set("weight", {
+    id: "weight", title: "体重", unit: latest ? weightUnit : previousWeightUnit!, total: latest?.series_count, points: [],
+  });
   for (const t of templates) {
     if (t.field_type === "number" && !t.tracks_weight) {
       series.set(t.id, { id: t.id, title: t.title, unit: t.unit_label || "", points: [] });
@@ -93,6 +106,7 @@ export function trends(logs: CareLog[], templates: CareTemplate[]): Trend[] {
       if (!series.has(key)) series.set(key, { id: key, title: log.template_title ?? "照护记录", unit, points: [] });
       current = series.get(key);
     }
+    if (current && log.series_count) current.total = log.series_count;
     current?.points.push({ date, value: log.value_number });
   }
   for (const item of series.values()) item.points.sort((a, b) => a.date.localeCompare(b.date));

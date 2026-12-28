@@ -43,10 +43,13 @@ test("按生日计算年龄，补记、换算与更正体重，称重任务汇�
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator(".growth-weight a").click();
   await expect(page.locator(".trend-box select")).toHaveValue("weight");
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(1);
+  await link(page, "全部").click();
   await expect(page.locator(".recharts-line-dot")).toHaveCount(2);
+  await capture(page, "weight-small");
   await expect.poll(() => page.evaluate(() => {
     const chart = document.querySelector(".pet-graph")!.getBoundingClientRect();
-    return chart.top >= 0 && chart.bottom <= document.querySelector("nav")!.getBoundingClientRect().top;
+    return chart.top >= 0 && chart.bottom <= document.querySelector(".bottom-nav")!.getBoundingClientRect().top;
   })).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".history")).toContainText("3980 克");
@@ -75,6 +78,8 @@ test("按生日计算年龄，补记、换算与更正体重，称重任务汇�
   await expect(info).toContainText("4330 克");
   await expect(info).toContainText("比上次重 50 克");
   await expect(page.locator(".trend-box select option")).toHaveText("体重（克）");
+  await expect(page.locator(".recharts-line-dot")).toHaveCount(2);
+  await link(page, "全部").click();
   await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
   await capture(page, "trend");
   await page.locator(".history li").filter({ hasText: "3980 克" }).getByRole("button").click();

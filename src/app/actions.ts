@@ -1,12 +1,13 @@
 "use server";
 
+import { familyInvite } from "@/lib/family-invite";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { email?: string; error?: string; sent?: boolean };
-export type FamilyState = { name?: string; channel?: string; error?: string };
+export type FamilyState = { name?: string; error?: string };
 
 function textField(form: FormData, name: string) {
   const value = form.get(name);
@@ -70,29 +71,25 @@ export async function authenticate(
 
 export async function createFamily(_previous: FamilyState, form: FormData): Promise<FamilyState> {
   const name = textField(form, "name").trim();
-  const channel = textField(form, "channel").trim();
-  if (!name || [...name].length > 50) {
-    return { name, channel, error: "请填写 1 至 50 个字符的家庭名称。" };
+  if (familyInvite(name) || textField(form, "channel").trim()) {
+    return { error: "有家庭邀请码？请点上方「加入家庭」，再粘贴邀请码。" };
   }
-  if ([...channel].length > 64) {
-    return { name, channel, error: "渠道邀请码不能超过 64 个字符。" };
+  if (!name || [...name].length > 50) {
+    return { name, error: "请填写 1 至 50 个字符的家庭名称。" };
   }
 
   const supabase = await createClient({ writable: true });
-  if (!supabase) return { name, channel, error: notConfigured };
+  if (!supabase) return { name, error: notConfigured };
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) redirect("/login");
 
   // 身份来自数据库的 auth.uid()。家庭和首位户主必须在同一事务提交。
-  const { error } = await supabase.rpc("create_household", {
-    p_name: name,
-    p_source_channel: channel || "direct",
-  });
+  const { error } = await supabase.rpc("create_household", { p_name: name });
   if (error) {
     const message = error.code === "22023"
-      ? "请检查家庭名称和渠道邀请码，去掉换行或特殊控制字符。"
+      ? "请检查家庭名称，去掉换行或特殊控制字符。"
       : "暂时无法创建家庭，请稍后重试。";
-    return { name, channel, error: message };
+    return { name, error: message };
   }
   revalidatePath("/", "layout");
   redirect("/");

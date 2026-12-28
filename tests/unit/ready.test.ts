@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
 import { calendarSlots, reminderCalendar } from "@/lib/care/calendar";
-import { parseFirst } from "@/lib/care/first";
+import { firstPlan, parseFirst } from "@/lib/care/first";
 import { deliverOne, isPushURL, parseDevice } from "@/lib/care/push";
 import type { CareTemplate } from "@/lib/pets/model";
 
@@ -23,6 +23,34 @@ test("首档只接受推荐任务的序号和时间，伪造内容和重复任�
   form.set("task", "0");
   form.set("time-0", "24:00");
   assert.throws(() => parseFirst(form));
+});
+
+test("首次分餐保持非喂食安排，犬默认早晚，水族独立喂食，拒绝重复和伪造时段", () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ name: "年糕", unit_type: "individual", category: "猫", meals: "3",
+    "time-0": "07:40", "time-1": "12:30", "time-2": "19:40", title: "加餐", unit_label: "千克" })) form.set(key, value);
+  for (const key of ["0", "1", "2"]) form.append("task", key);
+  const { p_tasks } = parseFirst(form);
+  assert.deepEqual(p_tasks.map((t) => [t.title, t.planned_time, t.unit_label, t.schedule_cron]), [
+    ["早上喂粮", "07:40", "克", "daily"], ["中午喂粮", "12:30", "克", "daily"], ["晚上喂粮", "19:40", "克", "daily"],
+  ]);
+  assert.equal(firstPlan("犬", "individual").meals, 2);
+  assert.equal(firstPlan("犬", "individual", 1).tasks[1].planned_time, "19:00");
+  assert.equal(firstPlan("猫", "individual", 2).tasks[2].title, "铲屎");
+  assert.deepEqual(firstPlan("水族", "group", 2).tasks.map((t) => [t.title, t.field_type]),
+    [["周六换水", "number"], ["早上喂食", "boolean"], ["晚上喂食", "boolean"]]);
+  form.set("time-1", "07:40");
+  assert.throws(() => parseFirst(form), /不同的时间/);
+  form.delete("time-1");
+  assert.throws(() => parseFirst(form), /不同的时间/);
+  form.set("meals", "4");
+  assert.throws(() => parseFirst(form), /喂食次数/);
+  form.set("meals", "2");
+  form.set("unit_type", "habitat");
+  assert.throws(() => parseFirst(form), /喂食次数/);
+  form.set("unit_type", "individual");
+  form.set("category", "小宠");
+  assert.throws(() => parseFirst(form), /喂食次数/);
 });
 
 test("日历按北京时间跨日、跨周，合并重合任务且不把用户信息写进日历", () => {

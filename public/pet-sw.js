@@ -11,8 +11,11 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     const home = new URL("/", self.location.origin).href;
     const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const existing = pages.find((page) => page.url === home);
-    if (existing) return existing.focus();
-    return self.clients.openWindow(home);
+    const existing = pages.find((page) => new URL(page.url).pathname === "/");
+    if (existing) {
+      existing.postMessage("pet:show-family");
+      return existing.focus();
+    }
+    return self.clients.openWindow(home + "?view=family");
   })());
 });

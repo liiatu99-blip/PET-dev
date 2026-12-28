@@ -2,7 +2,7 @@
 
 PET 是一款移动端优先的家庭宠物照护工具。家人可以共用一张清单，记录进食、洗护、观察和体重，换缸后仍能追溯原有记录。临时请朋友帮忙时，只授权指定时段和任务。第五阶段加入首次照护引导、全家剩余任务提示、日历与系统提醒、密码找回、数据导出和账号注销。约遛与数据看板仍是占位页。
 
-0.5.1 是第五阶段维护版。弱网下重试建档和添加任务可以复用上一次的结果，家人同时编辑时会提示内容已更新。补记可以查看完整任务名，多宠清单支持横滑和翻页，长表单滚动时可随时关闭。
+**0.5.2** 修正加餐抵扣正餐的问题，分开新建和加入家庭，支持首次分餐、全家到点提醒和单项推迟。历史记录每页 30 条，趋势默认显示近 30 天。保留 0.5.1 的表单重试、版本冲突提示和离线草稿。
 
 本地验收范围、厦门试点建议和双端发布准备见[下一阶段与上线清单](docs/PET-下一阶段与上线清单.md)。
 
@@ -15,7 +15,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-1. 数据库迁移按 [001_init.sql](supabase/migrations/001_init.sql) → [002_pet_transfers.sql](supabase/migrations/002_pet_transfers.sql) → [003_pet_breed.sql](supabase/migrations/003_pet_breed.sql) → [004_companion_breeds.sql](supabase/migrations/004_companion_breeds.sql) → [005_daily_care.sql](supabase/migrations/005_daily_care.sql) → [006_family_invites.sql](supabase/migrations/006_family_invites.sql) → [007_handover.sql](supabase/migrations/007_handover.sql) → [008_pet_growth.sql](supabase/migrations/008_pet_growth.sql) → [009_first_care.sql](supabase/migrations/009_first_care.sql) → [010_accounts.sql](supabase/migrations/010_accounts.sql) → [011_reminders.sql](supabase/migrations/011_reminders.sql) → [012_form_safety.sql](supabase/migrations/012_form_safety.sql) 顺序执行。在 SQL Editor 里用数据库所有者身份只执行尚未应用的文件。已完成第五阶段的数据库只需追加 012，再启动新版应用。迁移依赖 Supabase Auth 的 `auth.users` 与 `auth.sessions`，迁移所有者需要相应读写权限。保留 `public` 的 Data API 访问，`pet_private` 不加入暴露的 schema。
+1. 先按[数据库升级与恢复](docs/PET-数据库升级与恢复.md)备份并核对现有版本。运行 `npm run db:plan` 查看完整顺序，空库执行 001 至 014。已到 011 的库从 [012_form_safety.sql](supabase/migrations/012_form_safety.sql) 开始，已到 012 的库执行 [013_care_integrity.sql](supabase/migrations/013_care_integrity.sql) 和 [014_history_pages.sql](supabase/migrations/014_history_pages.sql)。只运行尚未应用的文件，完成[只读核对](supabase/checks/verify_install.sql)再切应用。
 2. 填写 `.env.local` 的两个公开变量，URL 和密钥必须来自同一项目。未配置时可以构建并查看登录界面，提交表单会显示“账户服务还未配置”。
 3. 在 Supabase Auth 启用[邮箱密码注册](https://supabase.com/docs/guides/auth/passwords)。本地开发的 Site URL 填 `http://localhost:3000`，将 `http://localhost:3000/auth/confirm` 加入 [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)。更换域名或端口时同步更新两项。
 4. 运行 `npm run dev`，打开 [本地应用](http://localhost:3000)。使用注册时的浏览器完成邮件确认，保留默认邮件模板的 `{{ .ConfirmationURL }}` 链接即可。若项目已关闭邮件确认，注册成功后会直接进入建家页。
@@ -41,7 +41,7 @@ cp .env.example .env.local
 | `/forgot-password` | 输入邮箱后用一次性短码设置新密码，再重新登录 |
 | `/account` | 已登录即可访问。改密、导出、注销，未建家时也有入口 |
 | `/auth/confirm` | 服务端处理确认链接，只跳转到本站首页或登录页 |
-| `/onboarding` | 未建家时创建家庭，或用户主发的家庭邀请码预览并确认加入 |
+| `/onboarding` | 「新建家庭」只填家庭名称。「加入家庭」使用户主发的一次性邀请码，预览并确认后加入 |
 | `/` | 空家庭可直接建首档并选照护安排。已有档案展示今日待办、最近一次执行人和时间、全家进度、随手记、补记和提醒 |
 | `/profile` | 查看成员、改称呼、邀请和退出家庭、移除成员、退出登录 |
 | `/pets` | 按个体、群体、环境筛选。个体显示年龄和最新体重，群体显示数量 |
@@ -52,21 +52,22 @@ cp .env.example .env.local
 | `/handover/[token]` | 服务端验证邀请并转到不含原令牌的会话页。照护人无需注册或加入家庭 |
 | `/handover/session/[scope]` | 需要对应的 HttpOnly Cookie。接收后只能填写授权范围内当天的任务 |
 
-匿名访问家庭页面会进入登录页。已有家庭的账号再次登录时直接回到照护页。如果一个账号已有多条成员记录，当前按加入时间和家庭 ID 取第一条。渠道邀请码只记录来源，不会凭此加入别人的家庭。
+匿名访问家庭页面会进入登录页。已有家庭的账号再次登录时直接回到照护页。如果一个账号已有多条成员记录，当前按加入时间和家庭 ID 取第一条。网页不填写推广来源。家庭邀请码只能在「加入家庭」入口使用。
 
 ## 试用每日照护
 
-1. 用第一个账号创建家庭，在「我的」里设置称呼。在「照护」页点一个伙伴，选择个体、群体或生活环境，填名称、勾选照护安排、调整时间。也可全部取消或直接打开完整表单。首档和勾选的模板一起保存。在「档案」里可继续添其他伙伴、填品种和上传照片。开通每周任务时要选择星期。旧周任务在选择星期前显示设置提示。
-2. 点「照护」切换单个档案或全家。点空圆圈完成一次任务，点「记录」填数值或观察。带计划时间的任务按时间排序。早饭和晚饭使用不同模板。按需任务可多次新增，不计入今日计划进度。
+1. 用第一个账号创建家庭，在「我的」里设置称呼。在「照护」页点一个伙伴，选择个体、群体或生活环境，填名称、勾选照护安排、调整时间。含喂食建议的个体或群体可选每天一次、早晚两次或早中晚三次，每餐有各自的时间和待办。也可全部取消或直接打开完整表单。首档和勾选的模板一起保存。在「档案」里可继续添其他伙伴、填品种和上传照片。开通每周任务时要选择星期。旧周任务在选择星期前显示设置提示。
+2. 点「照护」切换单个档案或全家。点空圆圈完成一次任务，点「记录」填数值或观察。带计划时间的任务按时间排序。早饭和晚饭使用不同模板。按需任务可多次新增。把加餐模板改为每日晚饭后，当天加餐仍保留在流水里，晚饭会单独出现在待办中。
 3. 从「我的 → 邀请家人」生成 24 小时有效的一次性家庭邀请码。用另一个浏览器和未建家的账号选择「加入家庭」，核对家庭名称和权限后填写称呼。新成员能查看和编辑家庭档案及病历。户主可撤销未用邀请或移除成员，普通成员可以退出，户主不能退出。已建家的账号不会切换家庭。
-4. 两人同时记录同一个计划任务，只有一笔生效。首页进入、恢复前台和重新联网时核对，前台每 30 秒检查一次。最近一次记录可点开定位当天明细。首页铃铛可开启本机到点提示，设免打扰时段或稍后 15 分钟提醒。也可单独选择系统通知或下载日历。断网后没有后台写入队列，重试时以保存结果为准。
+4. 两人同时记录同一个计划任务，只有一笔生效。首页进入、恢复前台和重新联网时核对，前台每 30 秒检查一次。最近一次记录可点开定位当天明细。选中单个档案时也能看见其他伙伴有几项到点。开启首页铃铛后显示全家任务详情，可设免打扰，展开后可将任一项推迟 15 分钟。也可单独选择系统通知或下载日历。断网后没有后台写入队列，重试时以保存结果为准。
 5. 点「补记」填实际日期和时间，按北京时间确认所属日期。换缸前的补记从后一次迁移的来源环境还原。早于建档时间时无法确认所在环境，显示“未记录”。在当天列表或历史里，可更正自己的数值和文字，也可撤销并重记。旧版本继续显示，更正和撤销不会重复计入趋势。升级前缺少可验证来源的记录只读。
+6. 在「档案 → 历史记录」查看最近 30 天的趋势，可切到近 90 天或全部。长曲线最多显示 60 个真实点，保留首尾和分段高低点。下方按发生时间混排照护和迁移，每页 30 条，使用「更早记录」「较新记录」「回到最新」翻页。趋势区间不影响记录范围。
 
 ## 提醒的三种方式
 
-- **首页**　无需推送配置。只在照护页提示当前清单的到点计划，支持免打扰和稍后提醒。
+- **首页**　无需推送配置。以北京时间核对全家到点计划。推迟只影响本机首页的所选任务，不改变打卡状态、系统通知、其他成员或日历。跨日或调整模板即失效。
 - **日历**　通过铃铛下载 [iCalendar](https://datatracker.ietf.org/doc/html/rfc5545) 文件，导入手机日历。包含合并后的全家每日、每周固定时段，不带姓名和任务明细。它是一份静态副本，打卡、改期、免打扰或删除账号不会更新手机中的日程。改期请先清理旧日程。
-- **系统通知**　在独立 HTTPS 部署启用，用户主动授权后才订阅。iPhone 可用 Safari 将站点添加到主屏幕后再打开，参见 [WebKit 说明](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) 和 [安全上下文要求](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification)。不支持的环境仍可用首页和日历。服务工作线程仅处理通用通知和点击跳转，不缓存家庭数据。
+- **系统通知**　在独立 HTTPS 部署启用，用户主动授权后才订阅。iPhone 可用 Safari 将站点添加到主屏幕后再打开，参见 [WebKit 说明](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) 和 [安全上下文要求](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification)。不支持的环境仍可用首页和日历。服务工作线程只处理通用通知和点击跳转。点通知打开全家待办，不缓存家庭数据。
 
 在可信终端运行 `npx web-push generate-vapid-keys` 生成一对密钥，安全注入三个 `PET_PUSH_*` 变量。应用和发送端使用相同配置。发送端还需要 `NEXT_PUBLIC_SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 和完整 npm 依赖（含 `tsx`）。在进程环境中显式注入变量，独立脚本不读取 Next.js 的 `.env.local`。
 
@@ -107,10 +108,10 @@ cp .env.example .env.local
 ## 服务端与数据边界
 
 - [客户端目录](src/lib/supabase) 区分浏览器、请求级服务端和仅服务端可导入的管理客户端。[代理](src/proxy.ts) 刷新会话，页面及建家操作通过 `auth.getUser()` 核验身份。可对照 [Supabase 的 Next.js 服务端接入说明](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs)。
-- [建家操作](src/app/actions.ts) 调用 `create_household`。数据库从 `auth.uid()` 获取用户，按账号给事务加锁，原子写入家庭和首位 `owner`。同一账号重试会返回已有家庭。家庭名限制 1 至 50 个字符，渠道邀请码最多 64 个字符，留空写入 `direct`。
+- [建家操作](src/app/actions.ts) 调用 `create_household`。数据库从 `auth.uid()` 获取用户，按账号给事务加锁，原子写入家庭和首位 `owner`。同一账号重试会返回已有家庭。家庭名限制 1 至 50 个字符，网页建家来源为 `direct`。旧客户端的普通渠道标识仍可使用。24 位十六进制家庭邀请码不能填作家庭名或渠道标识。
 - 十张业务表都启用[行级安全策略](https://supabase.com/docs/guides/database/postgres/row-level-security)。通过私有函数核对成员关系，防止成员表递归。客户端不能自行添加成员或改角色。托管授权表不向客户端开放令牌或浏览器凭据。
 - `public_pet_cards` 和其底层函数只向当前家庭成员返回该家庭的七列草稿。匿名和外部家庭查不到草稿。禁止直接或间接公开 `private_medical_notes`、品种和邀请信息。后续发布需单独设计明确授权。
-- [照护接口](src/app/api/pets/[id]/care/route.ts) 使用当前用户调用 `save_care`。数据库锁定成员、档案和模板，验证版本与日期，生成署名和环境快照。客户端不能直接写入照护记录和迁移历史，也不能物理删除档案或模板来抹掉历史。计划任务按模板与日期去重，按需记录按执行者与请求编号去重。
+- [照护接口](src/app/api/pets/[id]/care/route.ts) 使用当前用户调用 `save_care`。数据库锁定成员、档案和模板，验证版本与日期，生成署名和环境快照。客户端不能直接写入照护记录和迁移历史，也不能物理删除档案或模板来抹掉历史。同模板同北京时间日期、未撤销且 `on_demand=false` 的计划记录才抵扣待办。按需记录按执行者与请求编号去重。
 - [家庭操作](src/app/family-actions.ts) 调用 `family_invitation`、`join_family`、`change_member`。每户只保留一个待用邀请的摘要。明码只在签发时返回，失效或遗失后请重新签发。
 - 修改数据结构时同步更新 [数据库类型](src/types/database.ts)、[权限测试](supabase/tests/001_rls.sql) 和 [项目约定](AGENTS.md) 中相关条目。[托管服务端](src/lib/handover/server.ts) 经专用服务端函数核验链接、接收浏览器、到期时间、撤销状态和授权范围。托管链接和浏览器随机值在数据库中都仅存摘要。部署时对入口路径及 Cookie 做日志脱敏，关闭页面和接口的共享缓存，使用 HTTPS。
 
@@ -131,7 +132,7 @@ npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-[第一阶段权限测试](supabase/tests/001_rls.sql)、[换缸事务测试](supabase/tests/002_pet_transfers.sql)、[猫犬品种测试](supabase/tests/003_pet_breed.sql)、[新伙伴种类测试](supabase/tests/004_companion_breeds.sql)、[每日照护](supabase/tests/005_daily_care.sql)、[家庭邀请](supabase/tests/006_family_invites.sql)、[托管权限](supabase/tests/007_handover.sql)、[成长档案](supabase/tests/008_pet_growth.sql)、[引导](supabase/tests/009_first_care.sql)、[账号](supabase/tests/010_accounts.sql)、[通知](supabase/tests/011_reminders.sql)和[表单重试与版本](supabase/tests/012_form_safety.sql)在事务中回滚。[并发测试](tests/concurrency.ts) 验证重试建档、并发添加常用模板、首档并发、并发建家、同一邀请码争用、加入家庭互斥、托管争用及多端重复提交。浏览器测试使用随机邮箱与独立渠道标识，旧版历史样例由本机测试库预置，其余操作使用用户会话，结束后清理测试数据。[维护版浏览器测试](tests/e2e/maintenance.spec.ts)覆盖重试、切换家庭、多人编辑、重连、停用后纠错和 320 像素宽的长任务表单。如需保存验收截图，可将 `PAW_E2E_DIR` 指向输出目录。
+[数据库验收](tests/database.ts) 与 `npm run db:plan` 共用[迁移顺序](scripts/migrations.ts)。先核对安装与权限，再自动执行每个编号对应的 [SQL 测试](supabase/tests)，各组事务结束时回滚。新增[加餐与邀请](supabase/tests/013_care_integrity.sql)及[历史与趋势](supabase/tests/014_history_pages.sql)测试。[并发测试](tests/concurrency.ts) 验证重试建档、并发添加常用模板、首档并发、并发建家、同一邀请码争用、加入家庭互斥、托管争用及多端重复提交。浏览器测试使用随机邮箱与独立渠道标识，旧版历史样例由本机测试库预置，其余操作使用用户会话，结束后清理测试数据。[维护版浏览器测试](tests/e2e/maintenance.spec.ts)覆盖重试、切换家庭、多人编辑、重连、停用后纠错和 320 像素宽的长任务表单。如需保存验收截图，可将 `PAW_E2E_DIR` 指向输出目录。
 
 完整的找回密码用例需本机收件箱。在本机 Auth 和 Next.js 使用不同进程的环境中，先运行以下命令，再将同一个 `PET_TEST_INBOX` 路径导出给测试进程。
 

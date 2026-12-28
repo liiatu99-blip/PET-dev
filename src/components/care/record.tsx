@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Check, ChevronDown, PencilLine, Undo2 } from "lucide-react";
-import { dayOfWeek, logValue } from "@/lib/care/plan";
+import { dayOfWeek, isPlanCompletion, logValue } from "@/lib/care/plan";
 import { displayTime, type CareLog } from "@/lib/pets/history";
 import { weekdays, type CareTemplate, type RecordType } from "@/lib/pets/model";
 import { Sheet } from "../pets/sheet";
@@ -65,7 +65,7 @@ export function RecordSheet({ tasks, names, close, day, time, backfill, saved, c
   const live = current.get(task.id);
   const changed = !live?.is_active || live.revision !== task.revision;
   const completed = task.schedule_cron !== "custom" && date === day
-    ? logs.find((row) => row.template_id === task.id && !row.voided_at && row.task_date === date) : undefined;
+    ? logs.find((row) => row.template_id === task.id && isPlanCompletion(row, date)) : undefined;
   const mismatch = !!date && task.schedule_cron === "weekly" && task.weekday !== dayOfWeek(date);
   const title = `${names.get(task.pet_unit_id!) ?? "当前档案"} · ${task.title}`;
   const blocked = !!completed || changed || mismatch || !date || checking || offline;

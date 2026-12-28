@@ -1,6 +1,6 @@
 {
   "name": "pet",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "engines": {
     "node": ">=22.0.0"
@@ -10,10 +10,11 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests next.config.ts playwright.config.ts",
+    "lint": "eslint src tests scripts next.config.ts playwright.config.ts",
     "test": "npm run test:unit",
     "test:unit": "tsx --test tests/unit/*.test.ts",
     "test:db": "tsx tests/database.ts",
+    "db:plan": "tsx scripts/db-plan.ts",
     "test:e2e": "playwright test",
     "reminders:send": "tsx src/jobs/reminders.ts"
   },

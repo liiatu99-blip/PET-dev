@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { dailyPlan, dayOfWeek, quietNow, shanghaiTime } from "@/lib/care/plan";
 import { parseCare } from "@/lib/care/parse";
+import { homeReminders } from "@/lib/care/snooze";
 import { InputError } from "@/lib/pets/input";
 import { timeline, trends, type CareLog } from "@/lib/pets/history";
 import type { CareTemplate } from "@/lib/pets/model";
@@ -48,6 +49,42 @@ test("周计划、按需、停用、旧周模板、撤销和多对象互不干�
   assert.deepEqual(scope.custom.map((item) => item.id), ["free"]);
   assert.deepEqual(dailyPlan("2026-12-27", templates, logs, "").pending.map((item) => item.id), ["rabbit", "planned"]);
   assert.equal(dailyPlan(record.task_date, templates, [{ ...record, voided_at: record.created_at }], "").finished, 0);
+});
+
+test("按需加餐改成每日晚饭后，保留加餐记录，只有同模板有效计划记录可完成晚饭", () => {
+  const dinner = { ...task, title: "晚饭" };
+  const snack = { ...record, id: "snack", on_demand: true, template_title: "加餐" };
+  const logs = [snack, { ...record, id: "void", voided_at: record.logged_at }];
+  for (const focus of ["", "fish"]) {
+    const before = dailyPlan(record.task_date, [dinner], logs, focus);
+    assert.deepEqual(before.pending, [dinner]);
+    assert.deepEqual(before.completed, [snack]);
+    assert.equal(before.finished, 0);
+    const after = dailyPlan(record.task_date, [dinner], [...logs, record], focus);
+    assert.equal(after.finished, 1);
+    assert.equal(after.completed.length, 2);
+  }
+});
+
+test("全家提醒只推迟选中的一项，跨宠、同一时段、跨日、配置变更互相独立", () => {
+  const a = { ...task, planned_time: "07:00:00" };
+  const b = { ...a, id: "next", pet_unit_id: "cat" };
+  const list = [a, b, { ...task, id: "late", planned_time: "18:00" }, { ...task, id: "no-time" }];
+  const day = record.task_date;
+  const first = homeReminders(list, day, "07:00", "invalid");
+  assert.deepEqual(first.due, [a, b]);
+  const raw = first.snooze(a);
+  assert.doesNotMatch(raw, /水温|fish/);
+  const second = homeReminders(list, day, "07:01", raw);
+  assert.deepEqual(second.due, [b]);
+  const both = second.snooze(b);
+  assert.deepEqual(homeReminders(list, day, "07:14", both).due, []);
+  assert.deepEqual(homeReminders(list, day, "07:15", both).due, [a]);
+  assert.deepEqual(homeReminders(list, day, "07:16", both).due, [a, b]);
+  assert.equal(homeReminders([{ ...a, revision: "new" }], day, "07:03", raw).due.length, 1);
+  const night = { ...a, planned_time: "00:00" };
+  const late = homeReminders([night], day, "23:57", null).snooze(night);
+  assert.deepEqual(homeReminders([night], "2026-12-27", "00:01", late).due, [night]);
 });
 
 test("更正留痕，历史保留旧名称，单位改变不混画，零值有效", () => {

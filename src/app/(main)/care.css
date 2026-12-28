@@ -81,7 +81,7 @@
   rotate: -4deg;
 }
 .care-heading, .care-group h2, .care-subject, .care-clear, .care-entries li, .care-task,
-.care-week, .care-toast, .care-prompt { display: flex; align-items: center; gap: 10px; }
+.care-week, .care-toast, .care-prompt > div, .care-due-item { display: flex; align-items: center; gap: 10px; }
 .care-heading { margin-top: 9px; margin-right: -8px; flex-wrap: wrap; gap: 0 9px; }
 .care-heading h2, .care-group h2 { font-size: clamp(21px, 6.15vw, 25px); }
 .care-count {
@@ -112,8 +112,17 @@
 .care-more, .care-join { width: 100%; margin-top: 14px; }
 .care-later { margin-left: auto; }
 .care-later:disabled { cursor: default; opacity: .45; }
-.care-prompt { width: 100%; flex-basis: 100%; padding-right: 9px; font-size: 14px; color: #894410; }
-.care-prompt button { flex: none; margin-left: auto; min-height: 44px; color: var(--color-ink); font-weight: 650; }
+.care-prompt, .care-other-due { flex: 1 0 100%; min-width: 0; font-size: 14px; text-align: left; }
+.care-other-due, .care-prompt button { min-height: 44px; color: #174fae; font-weight: 650; }
+.care-prompt {
+  background: #fff3cf; color: #633312; margin: 5px 8px 7px 0; padding: 2px 12px;
+  border-radius: 12px 16px 13px 17px; flex-basis: calc(100% - 8px); max-width: calc(100% - 8px);
+}
+.care-prompt > div { min-height: 36px; }
+.care-due-item, .care-prompt details { border-top: 1px dashed #dcbd84; }
+.care-prompt summary { line-height: 44px; color: #174fae; font-weight: 650; }
+.care-prompt span { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.care-prompt button { flex: none; margin-left: auto; }
 .care-caption { font-size: 14px; color: var(--color-muted); }
 .care-tasks, .care-entries { margin-top: 4px; }
 .care-tasks li + li, .care-entries li + li { border-top: var(--rule); }
@@ -277,6 +286,10 @@
 .first-kind button[aria-pressed=true] { font-weight: 750; color: var(--color-ink); background: url("/pet-underline.webp") bottom center / 76% 9px no-repeat; }
 .first-tasks legend { font-family: var(--display); font-size: 21px; }
 .first-tasks > small { display: block; margin-block: 2px 6px; }
+.first-meals { margin: 12px 0 6px; }
+.first-meals > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-block: 6px; }
+.first-meals button { min-height: 44px; font-size: clamp(14px, 4vw, 16px); border: 1px solid var(--field-edge); border-radius: 12px 14px 11px 13px; }
+.first-meals button[aria-pressed=true] { background: var(--yellow); font-weight: 750; border-color: var(--color-ink); }
 .first-task { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-block: 6px; }
 .first-task + .first-task { border-top: var(--rule); }
 .first-task label { display: flex; flex: 1; align-items: center; min-height: 44px; gap: 10px; }

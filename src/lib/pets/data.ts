@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireFamily } from "@/lib/account";
 import { createClient } from "@/lib/supabase/server";
 import { isId } from "./model";
+import type { HistoryKeys, TrendRange } from "./history";
 
 export async function familyData() {
   const { userId, household } = await requireFamily();
@@ -75,22 +76,57 @@ export function listTemplates({ db, home }: Context, id: string) {
     .eq("household_id", home).eq("pet_unit_id", id).order("created_at").order("id").range(start, end));
 }
 
-export function listTransfers({ db }: Context, id: string) {
-  // 该表没有 household_id，通过已验证的对象 ID 和原表的 RLS 读取。
-  return allRows((start, end) => db.from("unit_transfers")
-    .select("id, from_habitat_id, to_habitat_id, note, transferred_at", { count: "exact" })
-    .eq("pet_unit_id", id).order("transferred_at", { ascending: false, nullsFirst: false })
-    .order("id").range(start, end));
-}
-
 export const logColumns = "id, pet_unit_id, template_id, task_date, value_text, value_number, habitat_snapshot_id, created_at, executor_name, executor_user_id, template_title, unit_label, habitat_name, record_type, voided_at, superseded_by, logged_at, on_demand, measurement, handover_grant_id" as const;
 
-export function listLogs({ db, home }: Context, id: string) {
-  return allRows((start, end) => db.from("care_logs")
-    .select(logColumns, { count: "exact" })
-    .eq("household_id", home).eq("pet_unit_id", id)
-    .order("created_at", { ascending: false, nullsFirst: false })
-    .order("logged_at", { ascending: false, nullsFirst: false }).order("id").range(start, end));
+function historyCursor(raw: string | undefined, movesOnly: boolean) {
+  if (typeof raw !== "string") return;
+  const [direction, kind, id, extra] = raw.split("_");
+  if (extra !== undefined || !isId(id) || (direction !== "older" && direction !== "newer")) return;
+  if (kind === "move" || (!movesOnly && kind === "log")) {
+    return { p_cursor: id, p_kind: kind, p_newer: direction === "newer" } as const;
+  }
+}
+
+export async function historyPage({ db, home }: Context, id: string, raw: string | undefined, movesOnly: boolean) {
+  const pageSize = 30;
+  const base = { p_home: home, p_pet: id, p_moves_only: movesOnly };
+  let cursor = historyCursor(raw, movesOnly);
+  let result = await db.rpc("pet_history_page", { ...base, ...cursor });
+  // 从失效的书签进入时回到本档案第一页，不接受客户端指定的排序时刻。
+  if (cursor && result.data?.length === 0) {
+    cursor = undefined;
+    result = await db.rpc("pet_history_page", base);
+  }
+  if (result.error) throw new Error("暂时无法查看历史。");
+  const more = result.data.length > pageSize;
+  const keys = cursor?.p_newer ? result.data.slice(-pageSize) : result.data.slice(0, pageSize);
+  const ids = (kind: HistoryKeys[number]["kind"]) => keys.filter((row) => row.kind === kind).map((row) => row.entry_id);
+  const logIds = ids("log");
+  const moveIds = ids("move");
+  const [logs, transfers] = await Promise.all([
+    logIds.length ? db.from("care_logs").select(logColumns)
+      .eq("household_id", home).eq("pet_unit_id", id).in("id", logIds) : { data: [], error: null },
+    moveIds.length ? db.from("unit_transfers").select("id, from_habitat_id, to_habitat_id, note, transferred_at")
+      .eq("pet_unit_id", id).in("id", moveIds) : { data: [], error: null },
+  ]);
+  if (logs.error || transfers.error) throw new Error("暂时无法读取记录。");
+  const byId = new Map(transfers.data.map((move) => [move.id, move]));
+  const moves = moveIds.map((key) => byId.get(key)).filter((move) => move !== undefined);
+  const token = (row: HistoryKeys[number]) => row.kind + "_" + row.entry_id;
+  const hasOlder = cursor?.p_newer || more;
+  const hasNewer = cursor && (!cursor.p_newer || more);
+  return {
+    keys, logs: logs.data, moves, cursor: cursor ? raw : undefined,
+    older: hasOlder ? "older_" + token(keys.at(-1)!) : undefined,
+    newer: hasNewer ? "newer_" + token(keys[0]) : undefined,
+  };
+}
+
+export function trendPoints({ db, home }: Context, id: string, range: TrendRange) {
+  const days = range === "all" ? 0 : range === "90" ? 90 : 30;
+  return allRows((start, end) => db.rpc("pet_trend_points", {
+    p_home: home, p_pet: id, p_days: days,
+  }, { count: "exact" }).range(start, end));
 }
 
 export async function recentWeights({ db, home }: Context, id: string) {

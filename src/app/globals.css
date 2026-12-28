@@ -359,12 +359,18 @@ h1, h2 { font-family: var(--display); font-weight: 800; }
   .primary-btn:active, .pet-btn:active, .bottom-nav a:is(:active,:hover) .nav-icon { transform: none; }
 }
 
-.join-switch { width: 100%; margin-top: 12px; min-height: 48px; color: #1b56bc; font-weight: 650; }
+.family-paths {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px;
+  margin-bottom: 18px; background: #f1eae1; border-radius: 18px 15px 17px 14px;
+}
+.family-paths button {
+  min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--color-muted); font-size: 16px; font-weight: 650; border-radius: 14px 12px 15px 11px;
+}
+.family-paths button[aria-pressed="true"] {
+  color: var(--color-ink); background: var(--yellow); box-shadow: inset 0 0 0 1.5px var(--color-ink);
+}
 .join-preview { margin-bottom: 18px; line-height: 1.7; overflow-wrap: anywhere; }
-
-.family-channel summary { padding: 10px 0; line-height: 24px; font-weight: 600; font-size: 15px; color: var(--color-muted); }
-.family-channel { margin-top: 6px; }
-.family-channel:not([open]) + .primary-btn { margin-top: 12px; }
 
 .forgot-link { color: #174fae; display: flex; align-items: center; justify-content: center; min-height: 44px; width: fit-content; margin: 4px auto 0; padding: 0 8px; font-size: 15px; font-weight: 650; }
 .forgot-link + .auth-switch, form:has(.forgot-link) + .auth-switch { margin-top: 0; }

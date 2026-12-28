@@ -11,7 +11,7 @@ import { PetCard, Summary } from "@/components/pets/summary";
 import { QuickSetup, Templates } from "@/components/pets/templates";
 import { MovePet } from "@/components/pets/transfer";
 import { Trends } from "@/components/pets/trends";
-import { familyData, listHabitats, listLogs, listPets, listTemplates, listTransfers, petById, recentWeights } from "@/lib/pets/data";
+import { familyData, historyPage, listHabitats, listPets, listTemplates, petById, recentWeights, trendPoints } from "@/lib/pets/data";
 import { displayTime, habitatNames, moveTitle, timeline, trends } from "@/lib/pets/history";
 import { readBio, readMedicalNotes, recommendations, speciesGroup, type Pet } from "@/lib/pets/model";
 
@@ -42,7 +42,7 @@ function Notes({ pet }: { pet: Pick<Pet, "public_bio" | "private_medical_notes">
 
 type DetailProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; setup?: string; metric?: string }>;
+  searchParams: Promise<{ tab?: string; setup?: string; metric?: string; range?: string; cursor?: string }>;
 };
 
 export default async function PetDetail({ params, searchParams }: DetailProps) {
@@ -50,20 +50,37 @@ export default async function PetDetail({ params, searchParams }: DetailProps) {
   const pet = await petById(ctx, id);
   const environment = pet.unit_type === "habitat";
   const tab = query.tab === "environment" || query.tab === "history" ? query.tab : "templates";
-  const [habitats, members, templates, moves, logs, weights] = await Promise.all([
+  const range = query.range === "all" || query.range === "90" ? query.range : "30";
+  const metric = query.metric === "weight" ? "weight" : undefined;
+  const [habitats, members, templates, history, values, weights] = await Promise.all([
     listHabitats(ctx),
     environment ? listPets(ctx, id) : [],
     tab !== "environment" ? listTemplates(ctx, id) : [],
-    tab !== "templates" && !environment ? listTransfers(ctx, id) : [],
-    tab === "history" ? listLogs(ctx, id) : [],
-    pet.unit_type === "individual" && tab !== "history" ? recentWeights(ctx, id) : [],
+    tab === "history" || (tab === "environment" && !environment)
+      ? historyPage(ctx, id, query.cursor, tab === "environment") : null,
+    tab === "history" ? trendPoints(ctx, id, range) : [],
+    pet.unit_type === "individual" ? recentWeights(ctx, id) : [],
   ]);
+  const moves = history?.moves ?? [];
+  const logs = history?.logs ?? [];
+  const pageLink = (cursor?: string) => ({
+    pathname: "/pets/" + id,
+    query: { tab, ...(tab === "history" && { range }), ...(metric && { metric }), ...(cursor && { cursor }) },
+    hash: "records",
+  });
+  const pager = history && (history.older || history.newer) && (
+    <nav className="history-pages" aria-label="历史翻页">
+      {history.newer && <Link prefetch={false} href={pageLink(history.newer)}>较新记录</Link>}
+      {history.older && <Link prefetch={false} href={pageLink(history.older)}>更早记录</Link>}
+    </nav>
+  );
+  const latestLink = history?.newer && <Link prefetch={false} className="history-latest" href={pageLink()}>回到最新</Link>;
   const byTemplate = new Map(templates.map((task) => [task.id, task]));
   const today = shanghaiTime(new Date()).day;
   const age = ageLabel(pet.birth_date, today, pet.estimated_birth);
   const labels = [age, pet.sex === "male" ? "公" : pet.sex === "female" ? "母" : null,
     pet.neutered === null ? null : pet.neutered ? "已绝育" : "未绝育", pet.group_size && `共 ${pet.group_size} 只`].filter(Boolean);
-  const [weight, previous] = tab === "history" ? logs.filter((l) => !l.voided_at && l.measurement === "weight") : weights;
+  const [weight, previous] = weights;
   const change = weightChange(weight, previous);
   const weightUnit = weight ? (["克", "g"].includes(weight.unit_label ?? "") ? "克" : "千克")
     : ["犬", "猫", "兔子"].includes(speciesGroup(pet.species)) ? "千克" : "克";
@@ -141,7 +158,7 @@ export default async function PetDetail({ params, searchParams }: DetailProps) {
                   <ChevronRight size={20} aria-hidden="true" />
                 </Link> : <p className="current-habitat">暂未绑定环境</p>}
               <MovePet aquarium={aquarium} id={id} current={current} habitats={habitats} />
-              <h2 className="pet-section-heading transfer-title">迁移历史</h2>
+              <div className="pet-row" id="records"><h2 className="pet-section-heading transfer-title">迁移历史</h2>{latestLink}</div>
               {!moves.length && <p className="quiet-state">还没有迁移记录。</p>}
               <ol className="pet-timeline transfers">
                 {moves.map((move) => <li key={move.id}>
@@ -151,19 +168,21 @@ export default async function PetDetail({ params, searchParams }: DetailProps) {
                   {move.note && <p>{move.note}</p>}
                 </li>)}
               </ol>
+              {pager}
             </section>
           ))}
           {tab === "history" && (
             <>
-              <Trends key={query.metric ?? "all"} initial={query.metric === "weight" ? "weight" : ""} series={trends(logs, templates)} />
+              <Trends key={id + (metric ?? "")} pet={id} initial={metric} range={range} cursor={history?.cursor}
+                series={trends(values, templates, weight ? weightUnit : undefined)} />
               <section>
-                <h2 className="pet-section-heading">全部记录</h2>
+                <div className="pet-row" id="records"><h2 className="pet-section-heading">全部记录</h2>{latestLink}</div>
                 {!moves.length && !logs.length && <p className="quiet-state">
                   <Image src="/friends/clock.webp" width={46} height={48} alt="" unoptimized className="mx-auto mb-3" />
                   这里还没有历史记录。
                 </p>}
                 <ol className="pet-timeline history">
-                  {timeline(logs, moves, templates, habitats).map((event) => {
+                  {timeline(logs, moves, templates, habitats, history?.keys).map((event) => {
                     const log = event.kind === "log" ? event.log : null;
                     const task = log?.template_id ? byTemplate.get(log.template_id) : null;
                     return (
@@ -186,6 +205,7 @@ export default async function PetDetail({ params, searchParams }: DetailProps) {
                     );
                   })}
                 </ol>
+                {pager}
               </section>
             </>
           )}

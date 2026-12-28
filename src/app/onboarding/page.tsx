@@ -5,7 +5,7 @@ import { FamilyForm } from "@/components/family-form";
 import { SignOut } from "@/components/sign-out";
 import { readAccount } from "@/lib/account";
 
-export const metadata = { title: "创建家庭" };
+export const metadata = { title: "创建或加入家庭" };
 
 export default async function Onboarding() {
   const account = await readAccount();

@@ -84,7 +84,22 @@ function observation(title: string): TemplateFields {
   return { title, field_type: "text", unit_label: null, schedule_cron: "custom", weekday: null, planned_time: null };
 }
 
+type Suggestion = TemplateFields & { meal?: "喂粮" | "喂食" };
+
+function feed(name: "喂粮" | "喂食", prefix = ""): Suggestion {
+  return { ...common(prefix + name, name === "喂粮" ? "克" : null), meal: name };
+}
+
 export function recommendations(species: string, breed: string | null = null, type: UnitType = "individual"): TemplateFields[] {
+  return suggestedCare(species, breed, type).map((suggestion) => {
+    const task = { ...suggestion };
+    delete task.meal;
+    return task;
+  });
+}
+
+// 只有推荐表里显式标注的喂食任务能在首次建档时拆分，不根据用户自填的任务名判断。
+export function suggestedCare(species: string, breed: string | null, type: UnitType): Suggestion[] {
   const group = speciesGroup(species);
   const match = profileBreed(species, breed);
   const section = match?.section;
@@ -95,8 +110,8 @@ export function recommendations(species: string, breed: string | null = null, ty
     return [common("温度检查", "°C"), common("湿度检查", "%"), clean];
   }
   switch (group) {
-    case "犬": return [common("早上喂粮", "克"), common("晚上喂粮", "克"), common("外出遛弯", "分钟")];
-    case "猫": return [common("喂粮", "克"), common("铲屎")];
+    case "犬": return [feed("喂粮", "早上"), feed("喂粮", "晚上"), common("外出遛弯", "分钟")];
+    case "猫": return [feed("喂粮"), common("铲屎")];
     case "兔子": return [common("补充牧草"), common("更换饮水"), observation("食欲与便便观察")];
     case "小宠": return [common("检查饮水"), { ...common("体重", "克", true), tracks_weight: type === "individual" }, observation("活动观察")];
     case "两栖":
@@ -110,17 +125,17 @@ export function recommendations(species: string, breed: string | null = null, ty
       const water = common("周六换水", "升", true);
       if (section === "虾蟹" || section === "螺贝") return [common("水温", "°C"), observation("活动观察"), water];
       if (section === "海水鱼" || section === "其他水族") return [common("水温", "°C"), observation("水质观察"), water];
-      return [water, common("喂食")];
+      return [water, feed("喂食")];
     }
     case "鸟类": {
-      const list = [common("温度检查", "°C"), common("湿度检查", "%"), common("喂食")];
+      const list = [common("温度检查", "°C"), common("湿度检查", "%"), feed("喂食")];
       if (match) list.push(common("更换饮水"));
       return list;
     }
     case "爬宠":
       if (section === "蛇" || section === "守宫") return [common("温度检查", "°C"), common("湿度检查", "%"), observation("蜕皮记录")];
-      return [common("温度检查", "°C"), common("湿度检查", "%"), common("喂食")];
-    default: return [common("喂食"), common("清洁环境", null, true)];
+      return [common("温度检查", "°C"), common("湿度检查", "%"), feed("喂食")];
+    default: return [feed("喂食"), common("清洁环境", null, true)];
   }
 }
 

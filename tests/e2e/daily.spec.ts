@@ -54,7 +54,8 @@ test("首页按档案和星期生成清单，三种记录、更正撤销、补�
   await button(page, "保存设置").click();
   await expect(page.locator(".care-prompt")).toContainText("铲屎");
   await button(page, "15 分钟后提醒").click();
-  await expect(page.locator(".care-prompt")).toHaveCount(0);
+  if (time >= "08:00") await expect(page.locator(".care-prompt")).toContainText("年糕 · 早上喂粮");
+  else await expect(page.locator(".care-prompt")).toHaveCount(0);
   await button(page, "年糕").click();
   await expect(button(page, "年糕")).toHaveAttribute("aria-pressed", "true");
   await page.waitForLoadState("networkidle");

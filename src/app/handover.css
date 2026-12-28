@@ -161,6 +161,6 @@
 
 .hand-changed { font-size: 14px; padding-top: 6px; color: #934319; }
 
-#weight-chart { scroll-margin-block-start: clamp(20px, calc(100svh - var(--nav-space) - 280px), 215px); }
+#weight-chart { scroll-margin-block-start: clamp(20px, calc(100svh - var(--nav-space) - 345px), 215px); }
 
 .hand-link + .account-link { margin-top: 0; border-top: none; }

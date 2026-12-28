@@ -1,5 +1,6 @@
 "use server";
 
+import { familyInvite } from "@/lib/family-invite";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { readAccount, requireFamily } from "@/lib/account";
@@ -30,10 +31,10 @@ export async function joinFamily(_state: Joining, form: FormData): Promise<Joini
   if (account.membership) redirect("/");
   const db = await createClient({ writable: true });
   if (!db) return { error: "账户服务暂不可用。" };
-  const code = text(form, "code").replace(/[\s-]/g, "");
+  const code = familyInvite(text(form, "code"));
   const id = text(form, "invite");
   const alias = text(form, "alias");
-  if (!/^[A-F0-9]{24}$/i.test(code) || (id && !isId(id))) return { error: "请填写户主发来的完整家庭邀请码。" };
+  if (!code || (id && !isId(id))) return { error: "请填写户主发来的完整家庭邀请码。" };
   // 前一步的家庭信息由客户端保留用于错误重试，权限只由数据库按邀请码和邀请标识决定。
   if (id && invalidName(alias)) return { ..._state, error: "请填写 1 至 16 个字的称呼，避开“户主”和“家人”。" };
   const { data, error } = await db.rpc("join_family", { p_code: code, p_confirm: id || null, p_name: alias || null }).single();
