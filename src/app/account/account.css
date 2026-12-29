@@ -1,7 +1,7 @@
 .account-pair, .account-choice { display: flex; align-items: center; gap: 16px; overflow-wrap: anywhere; text-align: left; }
 .account-pair { margin: 20px 0 28px; gap: 14px; }
 .account-pair img { object-fit: contain; width: 23%; mix-blend-mode: multiply; }
-.account-pair strong { font: 800 23px/1.4 var(--display); }
+.account-pair strong { font: 750 23px/1.4 var(--font-sans); }
 .account-pair p { font-size: 15px; margin-top: 3px; color: var(--color-muted); }
 .account-choice { width: 100%; border-top: var(--rule); padding: 19px 4px; font-size: 18px; font-weight: 700; }
 .account-choice > svg:last-child { margin-left: auto; }

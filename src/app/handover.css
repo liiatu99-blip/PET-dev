@@ -65,7 +65,9 @@
 .hand-owner .pet-form-heading { margin-bottom: 11px; }
 .hand-pet { --avatar: clamp(69px, 21vw, 93px); }
 .hand-pet > :is(label, div) { flex: 1; min-width: 0; }
-.hand-pet h1, .hand-intro h1 { font: 800 clamp(26px, 7.9vw, 35px) / 1.35 var(--display); }
+.hand-pet h1, .hand-intro h1 { font-size: clamp(26px, 7.9vw, 35px); line-height: 1.35; }
+/* 含自填称呼、宠物名的标题和档案详情保持一致。 */
+.hand-pet :is(h1, h2), .hand-greeting { font-family: var(--font-sans); font-weight: 750; }
 .hand-pet p, .hand-foot, .hand-intro small { color: var(--color-muted); }
 .hand-choices { min-width: 0; }
 .hand-choices legend { width: 100%; font-size: 17px; font-weight: 700; padding-bottom: 7px; }

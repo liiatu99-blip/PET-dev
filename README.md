@@ -2,6 +2,8 @@
 
 PET 是一款移动端优先的家庭宠物照护工具。家人可以共用一张清单，记录进食、洗护、观察和体重，换缸后仍能追溯原有记录。临时请朋友帮忙时，只授权指定时段和任务。第五阶段加入首次照护引导、全家剩余任务提示、日历与系统提醒、密码找回、数据导出和账号注销。约遛与数据看板仍是占位页。
 
+**0.6.1** 补齐标题、按钮、导航和照护进度用的圆体字形，避免同一句里混用粗细不同的字体。无需数据库迁移。
+
 **0.6.0** 新增全家补货单。家人可以接手采购，查上次买的规格和实付金额，设下次补货提醒。询价文字只在本机复制。见[家庭试点方法](docs/PET-家庭补货试点.md)。
 
 **0.5.2** 修正加餐抵扣正餐的问题，分开新建和加入家庭，支持首次分餐、全家到点提醒和单项推迟。历史记录每页 30 条，趋势默认显示近 30 天。保留 0.5.1 的表单重试、版本冲突提示和离线草稿。
@@ -170,4 +172,5 @@ npx tsx tests/mailbox.ts
 - 登录、建家、照护、档案、约遛、我的和两幅品种搜索空状态使用[分层插画](src/components/motion/)。轻点角色或用键盘聚焦后按回车、空格可触发动作。原图加载后按需绘制，使用 `public/pet-motion.webp` 中的翅膀、音符、泡泡与爱心。画面离屏、页面进入后台时暂停。开启系统“减少动态效果”或加载失败时保留原图。
 - 登录和注册页只根据密码框焦点和显示按钮状态切换遮眼表情，不读取输入内容。默认头像由 `src/lib/pets/model.ts` 映射到 `public/friends/` 或原有九宫格。用户上传的图片优先，空缸及照护图标使用 `public/pet-tasks.webp` 与 `public/friends/`。
 - 跑步的落脚、收腿和身体重心共用[动作节奏](src/components/motion/timing.ts)，托举的字母与红鸟共用落点。呼吸、叼被角、照镜子、纸箱、瓢虫按各自支点拆分。连点最多保留一次待执行动作。选种、档案详情、模板勾选及底栏切换支持触摸反馈。
-- 标题用[资源圆体简体中文 Heavy v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) 的本地 WOFF2 子集，许可和署名在 `src/app/fonts/OFL.txt`。子集缺字及用户输入的名字、备注回退到系统字体。
+- 标题、主按钮、底栏和照护进度用[资源圆体简体中文 Heavy v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) 的本地 WOFF2 子集，许可和署名在 `src/app/fonts/OFL.txt`。自填称呼、宠物名、任务名和备注整段使用系统字体。
+- 修改界面文字后，可在装有 `fonttools[woff]==4.62.1` 的 Python 3 环境运行 `python3 scripts/rounded-font.py` 检查缺字和数字等宽。若需更新，从上述发行页的 `RHR-CN-0.990.7z` 解出原版字体，运行 `python3 scripts/rounded-font.py --source /path/to/ResourceHanRoundedCN-Heavy.ttf`，提交生成的 `src/app/fonts/pet-rounded.woff2`。日常构建直接使用仓库内的字库。

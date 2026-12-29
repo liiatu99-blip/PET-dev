@@ -115,7 +115,7 @@ export function Caregiver({ initial, scope }: { initial: Session; scope: string 
     <div className="hand-intro">
       <Brand />
       <Scene name="family" />
-      <h1>{session.caregiver}，请帮忙照看</h1>
+      <h1 className="hand-greeting">{session.caregiver}，请帮忙照看</h1>
       {deadline}
       <p>接收后即可查看叮嘱、填写照护记录。<br />这份托管只能在接收它的浏览器使用。</p>
       {problem}

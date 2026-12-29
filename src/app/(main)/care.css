@@ -284,7 +284,7 @@
 .first-kind { display: flex; justify-content: space-around; gap: 4px; }
 .first-kind button { width: 33%; min-height: 44px; color: var(--color-muted); }
 .first-kind button[aria-pressed=true] { font-weight: 750; color: var(--color-ink); background: url("/pet-underline.webp") bottom center / 76% 9px no-repeat; }
-.first-tasks legend { font-family: var(--display); font-size: 21px; }
+.first-tasks legend { font-family: var(--display); font-weight: 800; font-size: 21px; }
 .first-tasks > small { display: block; margin-block: 2px 6px; }
 .first-meals { margin: 12px 0 6px; }
 .first-meals > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-block: 6px; }
@@ -302,7 +302,8 @@
 .first-pet .primary-btn + small { text-align: center; margin-top: -9px; }
 .care-next .care-task { min-height: 83px; }
 .care-next .care-label b { display: inline-block; color: #73320b; margin-right: 6px; font-weight: 750; }
-.care-next strong { font-family: var(--display); font-size: clamp(19px, 5.6vw, 23px); }
+/* 任务名称可由家人自定义，整行沿用正文的系统字体。 */
+.care-next strong { font-size: clamp(19px, 5.6vw, 23px); }
 .care-next .care-write {
   border-radius: 14px;
   background-color: var(--yellow);
@@ -311,6 +312,7 @@
   padding: 7px 6px 7px 11px;
   color: var(--color-ink);
   font-family: var(--display);
+  font-weight: 800;
 }
 .care-elsewhere { display: flex; align-items: center; min-height: 44px; color: #174fae; font-size: 15px; font-weight: 650; }
 @media (prefers-reduced-motion:no-preference) {

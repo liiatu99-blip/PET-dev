@@ -5,7 +5,7 @@
   --color-ink: #211b18;
   --color-brand: #211b18;
   --color-muted: #645d57;
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
 }
 
 :root {
