@@ -24,7 +24,25 @@ BEGIN
      to_regprocedure('public.pet_trend_points(uuid,uuid,integer)') IS NULL THEN
     RAISE EXCEPTION '缺少 014_history_pages.sql';
   END IF;
-  IF EXISTS (SELECT FROM pg_class c WHERE c.oid IN ('public.pet_units'::regclass,
+  IF to_regclass('public.household_supplies') IS NULL OR
+     to_regprocedure('public.change_supply(uuid,text,uuid,uuid,text,text,integer,integer)') IS NULL OR
+     to_regprocedure('pet_private.change_supply(uuid,text,uuid,uuid,text,text,integer,integer)') IS NULL THEN
+    RAISE EXCEPTION '缺少 015_household_supplies.sql';
+  END IF;
+  IF NOT has_table_privilege('authenticated','public.household_supplies','SELECT') OR
+     has_table_privilege('authenticated','public.household_supplies','INSERT,UPDATE,DELETE,TRUNCATE') OR
+     has_table_privilege('anon','public.household_supplies','SELECT,INSERT,UPDATE,DELETE') OR
+     NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.household_supplies'::regclass
+       AND tgname='refresh_supply_revision' AND tgenabled<>'D') OR
+     NOT EXISTS (SELECT FROM pg_policy WHERE polrelid='public.household_supplies'::regclass AND polname='supplies_read')
+    THEN RAISE EXCEPTION '请检查补货单的读取权限和版本触发器'; END IF;
+  FOREACH task IN ARRAY ARRAY['public.change_supply(uuid,text,uuid,uuid,text,text,integer,integer)'::regprocedure,
+      'pet_private.change_supply(uuid,text,uuid,uuid,text,text,integer,integer)'::regprocedure] LOOP
+    IF has_function_privilege('anon',task,'EXECUTE') OR NOT has_function_privilege('authenticated',task,'EXECUTE') OR
+      (SELECT prosecdef<>(pronamespace='pet_private'::regnamespace) FROM pg_proc WHERE oid=task)
+      THEN RAISE EXCEPTION '请检查补货函数的执行权限'; END IF;
+  END LOOP;
+  IF EXISTS (SELECT FROM pg_class c WHERE c.oid IN ('public.pet_units'::regclass,'public.household_supplies'::regclass,
       'public.care_logs'::regclass,'public.unit_transfers'::regclass,'public.care_templates'::regclass,
       'public.households'::regclass,'public.household_members'::regclass,'pet_private.form_receipts'::regclass)
     AND NOT c.relrowsecurity) THEN RAISE EXCEPTION '家庭表 RLS 未全部启用'; END IF;
@@ -40,7 +58,7 @@ BEGIN
   END LOOP;
 END
 $verify$;
-SELECT 'PET 014' AS installed,
+SELECT 'PET 015' AS installed,
   count(*) FILTER (WHERE pet_private.is_family_invite(source_channel)) AS possible_legacy_invite_channels
 FROM public.households;
 COMMIT;

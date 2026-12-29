@@ -1,4 +1,4 @@
-// 对齐 supabase/migrations/001 至 014。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
+// 对齐 supabase/migrations/001 至 015。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -283,6 +283,29 @@ export type Database = {
             referencedRelation: "households";
             referencedColumns: ["id"];
           },
+        ];
+      };
+      household_supplies: {
+        Row: {
+          id: string; household_id: string; name: string; spec: string;
+          need_on: string | null; claimed_by: string | null; bought_on: string | null;
+          bought_by: string | null; price_fen: number | null; remind_days: number | null;
+          revision: string; created_at: string;
+        };
+        Insert: {
+          id?: string; household_id: string; name: string; spec?: string;
+          need_on?: string | null; claimed_by?: string | null; bought_on?: string | null;
+          bought_by?: string | null; price_fen?: number | null; remind_days?: number | null;
+          revision?: string; created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["household_supplies"]["Insert"]>;
+        Relationships: [
+          { foreignKeyName: "household_supplies_household_id_fkey"; columns: ["household_id"]; isOneToOne: false;
+            referencedRelation: "households"; referencedColumns: ["id"] },
+          { foreignKeyName: "supplies_claim_fk"; columns: ["household_id", "claimed_by"]; isOneToOne: false;
+            referencedRelation: "household_members"; referencedColumns: ["household_id", "user_id"] },
+          { foreignKeyName: "supplies_buyer_fk"; columns: ["household_id", "bought_by"]; isOneToOne: false;
+            referencedRelation: "household_members"; referencedColumns: ["household_id", "user_id"] },
         ];
       };
       households: {
@@ -596,6 +619,15 @@ export type Database = {
       };
     };
     Functions: {
+      change_supply: {
+        Args: {
+          p_home: string;
+          p_action: "add" | "stock" | "edit" | "claim" | "release" | "buy" | "request" | "remind" | "remove";
+          p_id?: string | null; p_revision?: string | null; p_name?: string | null; p_spec?: string | null;
+          p_price_fen?: number | null; p_days?: number | null;
+        };
+        Returns: string;
+      };
       pet_history_page: {
         Args: { p_home: string; p_pet: string; p_cursor?: string | null; p_kind?: "log" | "move" | null;
           p_newer?: boolean; p_moves_only?: boolean };

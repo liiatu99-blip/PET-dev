@@ -66,7 +66,7 @@ function DownloadData({ home, owner, dismiss }: Pick<Props, "home" | "owner"> & 
         });
       }}>
         <p>{!home ? "你还没有加入家庭，这份文件只包含账号邮箱。" : owner
-          ? "副本包含邮箱、家庭档案、照片、病历、模板、照护与迁移记录，以及托管信息。请妥善保存，不要公开分享。"
+          ? "副本包含邮箱、家庭档案、照片、病历、模板、照护与迁移记录、补货单和托管信息。请妥善保存，不要公开分享。"
           : "副本包含邮箱、你在当前家庭的称呼，以及你亲自记录的照护。完整家庭资料由户主导出。"}</p>
         <Password pending={pending} />
         {issue && <p role="alert" className="form-error">{issue}</p>}

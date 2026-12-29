@@ -163,4 +163,5 @@
 
 #weight-chart { scroll-margin-block-start: clamp(20px, calc(100svh - var(--nav-space) - 345px), 215px); }
 
-.hand-link + .account-link { margin-top: 0; border-top: none; }
+.supply-link .pictogram { width: 52px; }
+.profile-action + .profile-action { margin-top: 0; border-top: none; }

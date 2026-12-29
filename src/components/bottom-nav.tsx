@@ -11,6 +11,7 @@ const tabs = [
 ] as const;
 
 export function activeTab(path: string) {
+  if (path === "/supplies") return 0;
   if (path === "/account") return 3;
   return tabs.findIndex(({ href }) => path === href || (href !== "/" && path.startsWith(href + "/")));
 }

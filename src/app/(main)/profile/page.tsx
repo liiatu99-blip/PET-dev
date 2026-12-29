@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import Image from "next/image";
+import { Pictogram } from "@/components/pets/pictogram";
 import { FamilyCover } from "@/components/family-cover";
 import { FamilyMembers } from "@/components/family-members";
 import { familyData } from "@/lib/pets/data";
@@ -20,6 +21,10 @@ export default async function Profile() {
     <>
       <FamilyCover page="profile" />
       <FamilyMembers home={home} user={userId} members={members.data} invitation={invite?.data ?? null} />
+      <Link className="profile-action supply-link" href="/supplies?from=profile" transitionTypes={["forward"]}>
+        <Pictogram name="notes" />
+        <span>全家补货单<small>记住常买的款式，和家人分头买</small></span><ChevronRight size={20} />
+      </Link>
       {role === "owner" && <Link className="profile-action hand-link" href="/profile/handover" transitionTypes={["forward"]}>
         <Image src="/friends/mail.webp" alt="" width={52} height={46} unoptimized />
         <span>限时托管<small>选几件事，请朋友帮忙照看</small></span><ChevronRight size={20} />

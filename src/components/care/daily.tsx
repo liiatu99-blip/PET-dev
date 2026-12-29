@@ -14,11 +14,12 @@ import { taskPicture, Pictogram } from "../pets/pictogram";
 import { FirstPet } from "./first-pet";
 import { Reminders, usePreference } from "./preferences";
 import { EditRecord, RecordSheet, useCare } from "./record";
+import type { SupplySummary } from "@/lib/supplies/model";
 import { useDaySync } from "./use-day-sync";
 
 type Props = {
   home: string; user: string; units: PetSummary[]; tasks: CareTemplate[]; logs: CareLog[];
-  day: string; time: string; stamp: string;
+  day: string; time: string; stamp: string; supplies: SupplySummary | null;
 };
 
 function PetPicker({ units, focus, select }: {
@@ -88,7 +89,7 @@ function PetPicker({ units, focus, select }: {
   );
 }
 
-export function Daily({ home, user, units, tasks, logs, day, time: initial, stamp }: Props) {
+export function Daily({ home, user, units, tasks, logs, day, time: initial, stamp, supplies }: Props) {
   const storage = user + ":" + home;
   const [chosen, remember] = usePreference("paw:lastViewedPetId:" + storage);
   const { time, offline, checking } = useDaySync(stamp, initial);
@@ -184,14 +185,29 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
     );
   }
 
-  if (!units.length) return <FirstPet home={home} created={(id) => {
-    remember(id);
-    setFeedback("档案建好了，今天从这里开始。");
-  }} />;
+  const hasShopping = !!supplies && !!(supplies.waiting || supplies.claimed);
+  const supplyLink = (
+    <Link className="care-supplies" data-active={hasShopping || undefined} href="/supplies" transitionTypes={["forward"]}>
+      <Pictogram name="notes" /><strong>全家补货单</strong>
+      <span>{!supplies ? "暂时无法同步" : hasShopping ? [
+        supplies.waiting ? supplies.waiting + " 件待买" : "",
+        supplies.claimed ? supplies.claimed + " 件已接手" : "",
+      ].filter(Boolean).join(" · ") : "缺什么，记一笔"}</span><ChevronRight size={17} />
+    </Link>
+  );
+
+  if (!units.length) return <>
+    {hasShopping && supplyLink}
+    <FirstPet home={home} created={(id) => {
+      remember(id);
+      setFeedback("档案建好了，今天从这里开始。");
+    }} />
+  </>;
   return (
     <div className="daily pets">
       <PetPicker units={units} focus={focus} select={select} />
       {Array.from(focusName).length > 3 && <p className="care-focus">正在照护 · <b>{focusName}</b></p>}
+      {hasShopping && supplyLink}
       <div className="care-heading">
         <h2>今日待办</h2>
         {plan.total > 0 && <span className="care-count" data-large={plan.total > 99 || undefined} aria-label={`已完成 ${plan.finished} 项，共 ${plan.total} 项`}>
@@ -242,6 +258,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
             </div>
           </div>
         )}
+        {!hasShopping && supplyLink}
         {plan.custom.length > 0 && (
           <section className="care-group">
             <h2>随手记 <small>一天可以记多次</small></h2>

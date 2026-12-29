@@ -70,6 +70,23 @@ export async function concurrentHouseholds() {
     await Promise.all([preset(left), preset(right)]);
     assert.equal((await root.query("SELECT id FROM public.care_templates WHERE pet_unit_id=$1", [pet])).rowCount, 1);
     console.log("通过 并发建档重试和两位家人同时添加常用模板");
+
+    const need = (db: typeof left, spec: string) => db.query(
+      "SELECT public.change_supply($1,'add',p_name=>'主粮',p_spec=>$2)", [home, spec]);
+    const needs = await Promise.allSettled([need(left, "2 kg"), need(right, "２ＫＧ")]);
+    assert.equal(needs.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal(needs.find((r) => r.status === "rejected")?.reason.code, "23505");
+    const { rows: supplies } = await left.query("SELECT id, revision FROM public.household_supplies WHERE household_id=$1", [home]);
+    assert.equal(supplies.length, 1);
+    const claim = (db: typeof left) => db.query("SELECT public.change_supply($1,'claim',$2,$3)",
+      [home, supplies[0].id, supplies[0].revision]);
+    const claims = await Promise.allSettled([claim(left), claim(right)]);
+    assert.equal(claims.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal(claims.find((r) => r.status === "rejected")?.reason.code, "PT409");
+    const buyer = claims[0].status === "fulfilled" ? owner : race[0].status === "fulfilled" ? guest : third;
+    assert.equal((await left.query("SELECT claimed_by FROM public.household_supplies WHERE id=$1",
+      [supplies[0].id])).rows[0].claimed_by, buyer);
+    console.log("通过 同款用品并发去重和两人同时认领");
     console.log("通过 并发建家、同码争用、同账号建家与入户互斥");
   } finally {
     await Promise.allSettled([left.end(), right.end()]);

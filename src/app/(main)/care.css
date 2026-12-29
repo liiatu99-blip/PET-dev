@@ -364,3 +364,30 @@
   .care-receipt { line-height: 1.36; }
   .care-focus { margin-top: 1px; }
 }
+
+.care-supplies {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 56px;
+  margin: 13px 0 6px;
+  padding: 9px 0;
+  border-block: var(--rule);
+}
+.care-supplies[data-active] {
+  margin: 4px 0 12px;
+  border: none;
+  border-radius: 12px;
+  padding-inline: 10px;
+  background: #fff0bb;
+}
+.care-supplies .pictogram { width: 36px; }
+.care-supplies strong { flex: none; font-size: 16px; }
+.care-supplies > span:nth-last-child(2) { text-align: right; margin-left: auto; font-size: 14px; color: var(--color-muted); }
+.care-supplies[data-active] > span:nth-last-child(2) { color: #764310; font-weight: 650; }
+@media (max-width: 360px) {
+  .care-supplies { gap: 5px; }
+  .care-supplies .pictogram { width: 30px; }
+  .care-supplies strong { font-size: 15px; }
+  .care-supplies > span:nth-last-child(2) { font-size: 13px; }
+}

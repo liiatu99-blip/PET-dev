@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-export function useDaySync(stamp: string, initial: string) {
+export function useDaySync(stamp: string, initial: string, view: "care" | "supplies" = "care") {
   const router = useRouter();
   const [checking, refresh] = useTransition();
   const [offline, setOffline] = useState(false);
@@ -15,6 +15,7 @@ export function useDaySync(stamp: string, initial: string) {
   });
 
   useEffect(() => {
+    const url = view === "supplies" ? "/api/care/sync?view=supplies" : "/api/care/sync";
     let active = true;
     let running = false;
     let queued = false;
@@ -30,7 +31,7 @@ export function useDaySync(stamp: string, initial: string) {
       running = true;
       const current = generation;
       try {
-        const response = await fetch("/api/care/sync", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!active || current !== generation) return;
         if (response.status === 401 || response.status === 403) {
           window.location.replace(response.status === 401 ? "/login" : "/onboarding");
@@ -67,6 +68,6 @@ export function useDaySync(stamp: string, initial: string) {
       window.removeEventListener("offline", interrupted);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, []);
+  }, [view]);
   return { time: stamp === now.stamp ? now.time : initial, checking, offline };
 }

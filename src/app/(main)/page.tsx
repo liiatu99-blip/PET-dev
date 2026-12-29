@@ -1,3 +1,4 @@
+import { supplySummary } from "@/lib/supplies/data";
 import { FamilyCover } from "@/components/family-cover";
 import { Daily } from "@/components/care/daily";
 import { dailyLogs, dailyTasks, signature } from "@/lib/care/data";
@@ -10,7 +11,9 @@ export const metadata = { title: "照护" };
 export default async function Care() {
   const ctx = await familyData();
   const { day, time } = shanghaiTime(new Date());
-  const [units, tasks, logs] = await Promise.all([listPets(ctx), dailyTasks(ctx, { includeInactive: true }), dailyLogs(ctx, day)]);
+  const [units, tasks, logs, supplies] = await Promise.all([
+    listPets(ctx), dailyTasks(ctx, { includeInactive: true }), dailyLogs(ctx, day), supplySummary(ctx, day),
+  ]);
   const date = day.split("-").map(Number);
   return (
     <div className={units.length ? "care-home" : "care-home care-start"}>
@@ -18,7 +21,7 @@ export default async function Care() {
         {units.length > 0 && <p className="care-date">{date[1]}月{date[2]}日 · 周{weekdays[dayOfWeek(day) - 1]}</p>}
       </FamilyCover>
       <Daily key={ctx.home + ctx.userId + day} home={ctx.home} user={ctx.userId} units={units} tasks={tasks}
-        logs={logs} day={day} time={time} stamp={signature(ctx, day, units, tasks, logs)} />
+        logs={logs} supplies={supplies} day={day} time={time} stamp={signature(ctx, day, units, tasks, logs, supplies)} />
     </div>
   );
 }
