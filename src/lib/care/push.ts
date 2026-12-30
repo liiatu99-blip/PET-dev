@@ -48,8 +48,10 @@ export async function deliverBatch(db: SupabaseClient<Database>, send: Send) {
   const { data, error } = await db.rpc("claim_pet_reminders", {});
   if (!data || error) throw new Error("无法领取待发送提醒。");
   const totals = { sent: 0, gone: 0, retry: 0 };
+  // 领取时整批设备已各计一次尝试。等所有组处理完，再向任务入口报告首个错误。
+  let failure: PromiseRejectedResult | undefined;
   for (let start = 0; start < data.length; start += 10) {
-    await Promise.all(data.slice(start, start + 10).map(async (item) => {
+    const results = await Promise.allSettled(data.slice(start, start + 10).map(async (item) => {
       const result = await deliverOne(item, send);
       totals[result]++;
       if (result === "retry") return;
@@ -58,6 +60,8 @@ export async function deliverBatch(db: SupabaseClient<Database>, send: Send) {
       });
       if (done.error) throw new Error("无法确认发送结果。");
     }));
+    failure ??= results.find((result) => result.status === "rejected");
   }
+  if (failure) throw failure.reason;
   return totals;
 }

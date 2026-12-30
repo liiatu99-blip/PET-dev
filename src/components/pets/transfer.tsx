@@ -9,10 +9,14 @@ import type { Habitat } from "@/lib/pets/model";
 export function MovePet({ id, current, habitats, aquarium }: {
   id: string; aquarium: boolean; current: string | null; habitats: Habitat[];
 }) {
-  const [open, setOpen] = useState(false);
-  const { submit, error, pending } = useSubmit();
+  const [draft, setDraft] = useState<{ from: string | null; to: string } | null>(null);
+  const { submit, error, pending, conflict, clearError } = useSubmit();
   const title = aquarium ? "迁移到新环境 / 换缸" : "迁移到新环境";
   const choices = habitats.filter((h) => h.id !== current);
+  const close = () => setDraft(null);
+  // 刷新不能替换旧表单的起点，也不能让浏览器自动改选另一个目标。
+  const stale = draft && (conflict || draft.from !== current ||
+    (draft.to !== "choose" && !choices.some((h) => h.id === draft.to)));
   if (!choices.length) return (
     <div className="no-destination">
       <p>还没有可迁入的其他环境。</p>
@@ -21,17 +25,23 @@ export function MovePet({ id, current, habitats, aquarium }: {
   );
   return (
     <>
-      <button type="button" className="pet-btn wide" onClick={() => setOpen(true)}>{title}</button>
-      {open &&
-        <Sheet title={title} pending={pending} close={() => setOpen(false)}>
-          <form noValidate className="pet-form" onSubmit={(e) => {
+      <button type="button" className="pet-btn wide" onClick={() => {
+        clearError();
+        setDraft({ from: current, to: choices.length === 1 ? choices[0].id : "choose" });
+      }}>{title}</button>
+      {draft &&
+        <Sheet title={title} pending={pending} close={close}>
+          {stale ? <div className="pet-stack">
+            <p role="alert" className="form-error">环境已变化，请核对当前环境后重新选择。</p>
+            <button type="button" className="pet-btn wide" disabled={pending} onClick={close}>返回核对环境</button>
+          </div> : <form noValidate className="pet-form" onSubmit={(e) => {
             e.preventDefault();
-            submit(`/api/pets/${id}/transfer`, "POST", new FormData(e.currentTarget), () => setOpen(false));
+            submit(`/api/pets/${id}/transfer`, "POST", new FormData(e.currentTarget), close);
           }}>
             <fieldset disabled={pending} className="pet-stack">
-              <input type="hidden" name="from_habitat_id" value={current ?? ""} />
+              <input type="hidden" name="from_habitat_id" value={draft.from ?? ""} />
               <label className="stacked">目标环境
-                <select name="to_habitat_id" defaultValue={choices.length === 1 ? choices[0].id : "choose"} required>
+                <select name="to_habitat_id" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} required>
                   {choices.length > 1 && <option value="choose" disabled>请选择目标环境</option>}
                   {choices.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
                 </select>
@@ -42,7 +52,7 @@ export function MovePet({ id, current, habitats, aquarium }: {
               {error && <p className="form-error" role="alert">{error}</p>}
               <button className="pet-btn wide" type="submit">{pending ? "正在迁移…" : "确认迁移"}</button>
             </fieldset>
-          </form>
+          </form>}
         </Sheet>}
     </>
   );

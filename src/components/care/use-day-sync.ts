@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-export function useDaySync(stamp: string, initial: string, view: "care" | "supplies" = "care") {
+export function useDaySync(stamp: string, initial: string, view: "care" | "supplies" = "care", recheckAfter?: number) {
   const router = useRouter();
   const [checking, refresh] = useTransition();
   const [offline, setOffline] = useState(false);
@@ -54,6 +54,8 @@ export function useDaySync(stamp: string, initial: string, view: "care" | "suppl
     // 路由过渡期间页面可能已经可见，但焦点事件早于订阅。挂载时补一次核对。
     void sync();
     const timer = window.setInterval(sync, 30000);
+    // 有效期按服务端给出的剩余时长核对，不依赖设备时区或本地时间是否准确。
+    const deadline = recheckAfter === undefined ? undefined : window.setTimeout(sync, recheckAfter);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
     window.addEventListener("online", sync);
@@ -62,12 +64,13 @@ export function useDaySync(stamp: string, initial: string, view: "care" | "suppl
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.clearTimeout(deadline);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", interrupted);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [view]);
+  }, [view, recheckAfter]);
   return { time: stamp === now.stamp ? now.time : initial, checking, offline };
 }

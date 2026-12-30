@@ -126,6 +126,27 @@ test("同一天数次观察按实际时间排序，数值曲线可分辨各次�
   assert.deepEqual(points.map((p) => [p.date, p.value]), [["2026-12-26 09:30", 8], ["2026-12-26 12:00", 18]]);
 });
 
+test("同日按需和计划互换，趋势按发生时刻连线，两点都显示北京时间", () => {
+  const water = { ...task, title: "饮水", unit_label: "毫升" };
+  const reading = { ...record, template_title: water.title, unit_label: water.unit_label };
+  for (const firstCustom of [true, false]) {
+    const am = { ...reading, id: "am", on_demand: firstCustom, created_at: "2026-12-26T00:00:00Z", value_number: 20 };
+    const pm = { ...reading, id: "pm", on_demand: !firstCustom, created_at: "2026-12-26T19:00:00+08:00", value_number: 80 };
+    const replaced = { ...pm, id: "old", voided_at: pm.created_at, superseded_by: pm.id, value_number: 100 };
+    const [line] = trends([pm, replaced, am], [{ ...water, schedule_cron: firstCustom ? "daily" : "custom" }]);
+    assert.deepEqual(line.points, [{ date: "2026-12-26 08:00", value: 20 }, { date: "2026-12-26 19:00", value: 80 }]);
+  }
+});
+
+test("无时刻按北京时间零点，完全同时按录入时间和编号稳定排序", () => {
+  const early = { ...record, id: "early", created_at: null, logged_at: null, value_number: 1 };
+  const same = { ...record, created_at: "2026-12-25T17:00:00Z", logged_at: "2026-12-26T01:04:00+08:00", on_demand: true };
+  const a = { ...same, id: "a", value_number: 4 };
+  const b = { ...same, id: "b", created_at: "2026-12-26T01:00:00+08:00", value_number: 3 };
+  const prior = { ...same, id: "0", logged_at: null, value_number: 2 };
+  assert.deepEqual(trends([a, early, prior, b], [task])[0].points.map((p) => p.value), [1, 2, 3, 4]);
+});
+
 test("同一分钟连续称重，以实际先后排序，跨单位换算并排除撤销记录和普通喂食", () => {
   const a: CareLog = { ...record, template_id: null, measurement: "weight", unit_label: "千克",
     template_title: "体重", created_at: "2026-12-26T09:30:28+08:00", value_number: 4.28 };

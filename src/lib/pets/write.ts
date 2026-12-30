@@ -10,7 +10,7 @@ import { isId, maxAvatarBytes, type Pet } from "./model";
 
 export type PetParams = { params: Promise<{ id: string }> };
 type Target = Pick<Pet, "id" | "unit_type" | "species" | "breed" | "current_habitat_id">;
-export type WriteContext = { db: SupabaseClient<Database>; home: string; form: FormData };
+export type WriteContext = { db: SupabaseClient<Database>; home: string; userId: string; form: FormData };
 
 function fail(error: string, status: number) {
   return Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -60,7 +60,7 @@ export async function write(request: Request, perform: (ctx: WriteContext) => Pr
     if (form.has("expected_home") && form.get("expected_home") !== home) {
       return fail("当前家庭已经切换。请重新打开页面，确认家庭后再填写。", 409);
     }
-    const id = await perform({ db, home, form });
+    const id = await perform({ db, home, userId: account.userId, form });
     revalidatePath("/");
     revalidatePath("/pets", "layout");
     return Response.json({ id }, { headers: { "Cache-Control": "private, no-store" } });

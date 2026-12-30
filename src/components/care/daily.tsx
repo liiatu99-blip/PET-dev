@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Plus, History } from "lucide-react";
 import { dailyPlan, logValue } from "@/lib/care/plan";
+import { currentClaims, type CareTeam } from "@/lib/care/claims";
 import { displayTime, type CareLog } from "@/lib/pets/history";
 import { memberCounts, type CareTemplate, type PetSummary } from "@/lib/pets/model";
 import { Weigh } from "../pets/growth";
@@ -13,13 +14,15 @@ import { Avatar } from "../pets/summary";
 import { taskPicture, Pictogram } from "../pets/pictogram";
 import { FirstPet } from "./first-pet";
 import { Reminders, usePreference } from "./preferences";
-import { EditRecord, RecordSheet, useCare } from "./record";
+import { EditRecord, RecordSheet, useBackfillRetries, useCare } from "./record";
 import type { SupplySummary } from "@/lib/supplies/model";
 import { useDaySync } from "./use-day-sync";
+import { TaskAction } from "./task-action";
 
 type Props = {
   home: string; user: string; units: PetSummary[]; tasks: CareTemplate[]; logs: CareLog[];
   day: string; time: string; stamp: string; supplies: SupplySummary | null;
+  team: CareTeam | null; recheckAfter?: number;
 };
 
 function PetPicker({ units, focus, select }: {
@@ -89,12 +92,14 @@ function PetPicker({ units, focus, select }: {
   );
 }
 
-export function Daily({ home, user, units, tasks, logs, day, time: initial, stamp, supplies }: Props) {
+export function Daily({ home, user, units, tasks, logs, day, time: initial, stamp, supplies, team, recheckAfter }: Props) {
   const storage = user + ":" + home;
   const [chosen, remember] = usePreference("paw:lastViewedPetId:" + storage);
-  const { time, offline, checking } = useDaySync(stamp, initial);
+  const { time, offline, checking } = useDaySync(stamp, initial, "care", recheckAfter);
   const { save, pending, error, clearError } = useCare();
   const [modal, setModal] = useState<{ tasks: CareTemplate[]; backfill: boolean } | null>(null);
+  // 弹窗草稿和待确认的补记只留在本页内存，切换账号或家庭时随 Daily 清理。
+  const retries = useBackfillRetries();
   const [feedback, setFeedback] = useState("");
   const [action, setAction] = useState("");
   const names = new Map(units.map((pet) => [pet.id, pet.name]));
@@ -108,6 +113,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
   const latest = plan.completed[0];
   const done = plan.total > 0 && !plan.pending.length;
   const family = focus && units.length > 1 ? dailyPlan(day, tasks, logs, "") : plan;
+  const claims = currentClaims(team, family.pending, day);
   const elsewhere = focus && !plan.pending.length ? family.pending.length : 0;
 
   function select(id: string) {
@@ -164,15 +170,20 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
     const subject = !focus && names.get(task.pet_unit_id!);
     const info = [!custom && slot, unit || (task.field_type === "text" ? "文字观察" : "")].filter(Boolean).join(" · ");
     const name = (focus ? "" : names.get(task.pet_unit_id!) + "的") + task.title;
+    const claim = claims.get(task.id);
+    const shared = !!team?.shared && !custom;
+    const picture = taskPicture(task.title, task.field_type);
+    const status = claim?.preparing ? "待记录" : claim || (available && slot && slot <= time) ? "待确认" : "接下来";
     return (
       <li key={task.id} className={lead ? "care-next" : undefined}>
-        <button type="button" disabled={pending || checking || (offline && immediate)} onClick={() => start(task)}
-          className="care-task" aria-label={(mark ? "完成" : "记录") + name}>
-          <Pictogram name={taskPicture(task.title, task.field_type)} />
+        <TaskAction key={task.revision + (claim?.claim_id ?? "") + (claim?.preparing ?? "")}
+          home={home} user={user} day={day} task={task} name={name} lead={lead}
+          shared={shared} claim={claim} busy={pending || checking} offline={offline} record={() => start(task)}>
+          <Pictogram name={shared && picture === "check" ? "notes" : picture} />
           <span className="care-label">
             <strong>{task.title}</strong>
             {(lead || subject || info) && <small>
-              {lead && <b>{available && slot && slot <= time ? "待确认" : "接下来"}</b>}
+              {lead && <b>{status}</b>}
               {subject}{subject && info && " · "}{info && <span className="care-time">{info}</span>}
             </small>}
           </span>
@@ -180,7 +191,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
             ? <span className="care-circle" aria-hidden="true" /> : <span className="care-write">
               {custom ? <Plus size={19} /> : null}记录{!custom && <ChevronRight size={18} />}
             </span>}
-        </button>
+        </TaskAction>
       </li>
     );
   }
@@ -217,14 +228,17 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
           onClick={() => { clearError(); setModal({ tasks: backfill, backfill: true }); }}>
           <History size={17} />补记
         </button>
-        <Reminders storage={storage} tasks={tasks} day={day} pending={family.pending} time={time}
+        <Reminders key={day} storage={storage} tasks={tasks} day={day} pending={family.pending} time={time} claims={claims}
           paused={offline || checking} names={names} focus={focus} showFamily={() => select("")} />
       </div>
       {checking && <p role="status" className="care-caption">正在核对家人的记录…</p>}
       {offline && <p className="form-error" role="status">暂时无法同步。联网后会自动核对，请先和家人确认。</p>}
+      {!offline && !team && !!plan.pending.length && <p className="form-error" role="status">
+        暂时无法核对接手情况，请先和家人确认。
+      </p>}
       {error && <p role="alert" className="form-error">{error}</p>}
       {feedback && <div className="care-toast" role="status"><Check size={18} />{feedback}</div>}
-      <section key={focus} className="care-page" aria-label="照护清单">
+      <section key={day + focus} className="care-page" aria-label="照护清单">
         {latest && (!done || plan.custom.length > 0) && (
           <a className="care-latest" href="#today-records" aria-label="查看今天已记录的照护">
             <Check size={19} strokeWidth={3} aria-hidden="true" />
@@ -296,7 +310,7 @@ export function Daily({ home, user, units, tasks, logs, day, time: initial, stam
           </Link>
         )}
       </section>
-      {modal && <RecordSheet {...modal} day={day} time={time} names={names}
+      {modal && <RecordSheet {...modal} day={day} time={time} names={names} retries={retries} claims={claims}
         current={byId} logs={logs} offline={offline} checking={checking} close={() => setModal(null)} saved={saved} />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { validDay } from "@/lib/pets/growth";
 import { field, InputError } from "@/lib/pets/input";
 import { isId } from "@/lib/pets/model";
 import type { Database } from "@/types/database";
@@ -29,4 +30,21 @@ export function parseCare(form: FormData, home: string, pet: string): Database["
     p_original: action === "correct" || action === "undo" ? id("original") : null,
     p_undo: action === "undo",
   };
+}
+
+export function claimArgs(form: FormData, home: string, user: string): Database["public"]["Functions"]["change_care_claim"]["Args"] {
+  if (form.get("expected_home") !== home || form.get("expected_user") !== user) {
+    throw new InputError("账号或家庭已变更，请重新核对。", 409);
+  }
+  const action = form.get("action");
+  const day = form.get("day");
+  const template = form.get("template");
+  const revision = form.get("revision");
+  const previous = form.get("previous");
+  if ((action !== "claim" && action !== "release") || typeof day !== "string" || !validDay(day) ||
+    typeof template !== "string" || !isId(template) || typeof revision !== "string" || !isId(revision) ||
+    (previous !== null && (typeof previous !== "string" || !isId(previous))) || (action === "release" && !previous)) {
+    throw new InputError("请重新选择照护任务。");
+  }
+  return { p_home: home, p_action: action, p_template: template, p_revision: revision, p_day: day, p_previous: previous };
 }

@@ -2,6 +2,10 @@
 
 PET 是一款移动端优先的家庭宠物照护工具。家人可以共用一张清单，记录进食、洗护、观察和体重，换缸后仍能追溯原有记录。临时请朋友帮忙时，只授权指定时段和任务。第五阶段加入首次照护引导、全家剩余任务提示、日历与系统提醒、密码找回、数据导出和账号注销。约遛与数据看板仍是占位页。
 
+**v0.7.0** 新增多人家庭的短时照护接手和户主的今日交接，修复换缸、补记、跨日、趋势、提醒和托管流程中的 7 个问题。详见[发布说明](docs/PET-v0.7.0-发布说明.md)和[预发布部署与真机验收清单](docs/PET-v0.7.0-预发布与真机验收清单.md)。
+
+从 v0.6.1 升级时，先核实数据库已到 015，再依次执行 [016 照护接手](supabase/migrations/016_care_claims.sql) 和 [017 今日交接](supabase/migrations/017_handover_today.sql)。已到 016 的库只补 017。[只读核对](supabase/checks/verify_install.sql)返回 `PET 017` 并完成数据比对后再切换应用。
+
 **0.6.1** 补齐标题、按钮、导航和照护进度用的圆体字形，避免同一句里混用粗细不同的字体。无需数据库迁移。
 
 **0.6.0** 新增全家补货单。家人可以接手采购，查上次买的规格和实付金额，设下次补货提醒。询价文字只在本机复制。见[家庭试点方法](docs/PET-家庭补货试点.md)。
@@ -19,7 +23,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-1. 先按[数据库升级与恢复](docs/PET-数据库升级与恢复.md)备份并核对现有版本。运行 `npm run db:plan` 查看完整顺序，空库执行 001 至 015。已到 011 的库从 [012_form_safety.sql](supabase/migrations/012_form_safety.sql) 开始，已到 012 的库继续 [013](supabase/migrations/013_care_integrity.sql)、[014](supabase/migrations/014_history_pages.sql) 和 [015](supabase/migrations/015_household_supplies.sql)。已到 014 的库只补 015。只运行尚未应用的文件，完成[只读核对](supabase/checks/verify_install.sql)再切应用。
+1. 先按[数据库升级与恢复](docs/PET-数据库升级与恢复.md)备份并核对现有版本。运行 `npm run db:plan` 查看完整顺序，空库执行 001 至 017。已到 011 的库从 [012_form_safety.sql](supabase/migrations/012_form_safety.sql) 开始，已到 012 的库继续 [013](supabase/migrations/013_care_integrity.sql)、[014](supabase/migrations/014_history_pages.sql)、[015](supabase/migrations/015_household_supplies.sql)、[016](supabase/migrations/016_care_claims.sql) 和 [017](supabase/migrations/017_handover_today.sql)。只运行尚未应用的文件，完成[只读核对](supabase/checks/verify_install.sql)再切应用。
 2. 填写 `.env.local` 的两个公开变量，URL 和密钥必须来自同一项目。未配置时可以构建并查看登录界面，提交表单会显示“账户服务还未配置”。
 3. 在 Supabase Auth 启用[邮箱密码注册](https://supabase.com/docs/guides/auth/passwords)。本地开发的 Site URL 填 `http://localhost:3000`，将 `http://localhost:3000/auth/confirm` 加入 [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)。更换域名或端口时同步更新两项。
 4. 运行 `npm run dev`，打开 [本地应用](http://localhost:3000)。使用注册时的浏览器完成邮件确认，保留默认邮件模板的 `{{ .ConfirmationURL }}` 链接即可。若项目已关闭邮件确认，注册成功后会直接进入建家页。
@@ -68,6 +72,12 @@ cp .env.example .env.local
 5. 点「补记」填实际日期和时间，按北京时间确认所属日期。换缸前的补记从后一次迁移的来源环境还原。早于建档时间时无法确认所在环境，显示“未记录”。在当天列表或历史里，可更正自己的数值和文字，也可撤销并重记。旧版本继续显示，更正和撤销不会重复计入趋势。升级前缺少可验证来源的记录只读。
 6. 在「档案 → 历史记录」查看最近 30 天的趋势，可切到近 90 天或全部。长曲线最多显示 60 个真实点，保留首尾和分段高低点。下方按发生时间混排照护和迁移，每页 30 条，使用「更早记录」「较新记录」「回到最新」翻页。趋势区间不影响记录范围。
 
+## 谁来做这项照护
+
+- 两位及以上家庭成员可在「照护」里的全家或单个档案清单点「我来做」。看到「你正在准备」后再动手。有效期最多 10 分钟，最晚到北京时间零点。单人家庭、随手记和托管页不显示此操作。
+- 接手期间任务仍在待办里，到点仍会提醒。做完照常打卡或填记录，不做了可以「交回」。若家人正在准备、接手超时或网络未确认，请先互相核对再行动。已经做过的事情仍可如实记录。
+- 首页在打开、重新联网、回到前台、接手到期及前台每 30 秒核对清单。旧页面同时点「我来做」时，以服务端返回为准。没有人接手并不代表还没做过。
+
 ## 和家人一起补货
 
 1. 从「照护」或「我的」打开「全家补货单」。只填用品名就能加入待买，也可写口味、包装和数量。刚买过的点「今天买过」，可记实付总价和下次提醒。
@@ -98,6 +108,7 @@ cp .env.example .env.local
 2. 链接只在生成时显示一次，复制或通过系统分享私发给对方。未接收前，持有链接的人都能先接收。称呼只用作署名，不能核实身份。聊天软件预览链接不会接收。首次明确点「接收托管」后，其他浏览器不能再使用同一链接。清空 Cookie、换浏览器或丢失链接时，由户主撤销再签发。
 3. 接收后仅显示签发时的档案名称、物种、类型对应的通用插画、授权任务与叮嘱。不加载家庭照片、品种、成员、病历、年龄、体重历史和其他任务。每日和当日周任务同步是否完成及时间，按需任务显示当前托管人今天的提交次数。修改或停用模板，旧链接即失去该任务的权限。
 4. 户主在托管清单查看回执。误记可单独撤销，历史会留痕。撤销整份托管或到期后，后续读写都会被拒绝，已提交的记录保留。接收后的前台清单每 20 秒核对，回到前台或手动刷新也会核对。
+5. 户主打开「我的 → 限时托管」，在生效中或今天结束的托管旁点「查看今日交接」。今天结束的在「已结束的托管」里。小结按北京时间列出该档案的下一项待核对计划、未定时间的事项、本次托管最近的有效回执、家里和其他托管已记的计划。接手人正在准备、超时、未接收、安排有变或超出授权范围会分别提示。没记也可能已做过，核对后可点「查看全家待办」回到照护页。
 
 ## 成长记录
 
@@ -123,6 +134,8 @@ cp .env.example .env.local
 - [客户端目录](src/lib/supabase) 区分浏览器、请求级服务端和仅服务端可导入的管理客户端。[代理](src/proxy.ts) 刷新会话，页面及建家操作通过 `auth.getUser()` 核验身份。可对照 [Supabase 的 Next.js 服务端接入说明](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs)。
 - [建家操作](src/app/actions.ts) 调用 `create_household`。数据库从 `auth.uid()` 获取用户，按账号给事务加锁，原子写入家庭和首位 `owner`。同一账号重试会返回已有家庭。家庭名限制 1 至 50 个字符，网页建家来源为 `direct`。旧客户端的普通渠道标识仍可使用。24 位十六进制家庭邀请码不能填作家庭名或渠道标识。
 - 业务表都启用[行级安全策略](https://supabase.com/docs/guides/database/postgres/row-level-security)。通过私有函数核对成员关系，防止成员表递归。客户端不能自行添加成员或改角色。托管授权表不向客户端开放令牌或浏览器凭据。
+- [照护接手](supabase/migrations/016_care_claims.sql)通过成员会话调用 `change_care_claim`。每个模板最多保留最近一次接手，按北京时间任务日读取。模板更新、计划完成和接手人离家时清理。接手不进入档案、导出、托管或对外通知。
+- [今日交接](supabase/migrations/017_handover_today.sql)在户主打开时才读取，按单份授权核对。只读函数在一次查询中按有效回执和当天计划计算，不返回链接、用户编号、病历和观察正文。小结在前台每 20 秒及接手截止、托管结束、北京时间跨日、重新联网时核对，关闭后停止。用[同号 SQL](supabase/tests/017_handover_today.sql)、[并发](tests/concurrency.ts)、[单元](tests/unit/handover-today.test.ts)和[双浏览器测试](tests/e2e/handover-today.spec.ts)验证。
 - [补货单](supabase/migrations/015_household_supplies.sql)使用成员会话与 RLS，写入通过 `change_supply` 校验身份和原始版本。用分存储实付，按规格记录最近一笔。退出或注销不保留该成员的认领或购买人账号关联。导出不包含购买人、认领人账号编号。
 - `public_pet_cards` 和其底层函数只向当前家庭成员返回该家庭的七列草稿。匿名和外部家庭查不到草稿。禁止直接或间接公开 `private_medical_notes`、品种和邀请信息。后续发布需单独设计明确授权。
 - [照护接口](src/app/api/pets/[id]/care/route.ts) 使用当前用户调用 `save_care`。数据库锁定成员、档案和模板，验证版本与日期，生成署名和环境快照。客户端不能直接写入照护记录和迁移历史，也不能物理删除档案或模板来抹掉历史。同模板同北京时间日期、未撤销且 `on_demand=false` 的计划记录才抵扣待办。按需记录按执行者与请求编号去重。
@@ -135,6 +148,7 @@ cp .env.example .env.local
 npx tsc --noEmit
 npm run lint
 npm run build
+python3 scripts/rounded-font.py
 npm run test:unit
 ```
 
@@ -146,7 +160,7 @@ npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-[数据库验收](tests/database.ts) 与 `npm run db:plan` 共用[迁移顺序](scripts/migrations.ts)。先核对安装与权限，再自动执行每个编号对应的 [SQL 测试](supabase/tests)，各组事务结束时回滚。新增[加餐与邀请](supabase/tests/013_care_integrity.sql)、[历史与趋势](supabase/tests/014_history_pages.sql)及[补货](supabase/tests/015_household_supplies.sql)测试。[并发测试](tests/concurrency.ts) 验证重试建档、并发添加常用模板、首档并发、并发建家、同一邀请码争用、加入家庭互斥、托管争用、多端重复提交、同款补货去重和并发认领。浏览器测试使用随机邮箱与独立渠道标识，旧版历史样例由本机测试库预置，其余操作使用用户会话，结束后清理测试数据。[维护版浏览器测试](tests/e2e/maintenance.spec.ts)覆盖重试、切换家庭、多人编辑、重连、停用后纠错和 320 像素宽的长任务表单。[补货浏览器测试](tests/e2e/supplies.spec.ts)覆盖双成员交接、到期、询价内容、版本冲突和小屏表单。如需保存验收截图，可将 `PAW_E2E_DIR` 指向输出目录。
+[数据库验收](tests/database.ts) 与 `npm run db:plan` 共用[迁移顺序](scripts/migrations.ts)。先核对安装与权限，再自动执行每个编号对应的 [SQL 测试](supabase/tests)，各组事务结束时回滚。新增[加餐与邀请](supabase/tests/013_care_integrity.sql)、[历史与趋势](supabase/tests/014_history_pages.sql)、[补货](supabase/tests/015_household_supplies.sql)及[照护接手](supabase/tests/016_care_claims.sql)测试。[并发测试](tests/concurrency.ts) 验证重试建档、并发添加常用模板、首档并发、并发建家、同一邀请码争用、加入家庭互斥、托管争用、多端重复提交、接手与打卡两种锁顺序、同款补货去重和并发认领。浏览器测试使用随机邮箱与独立渠道标识，旧版历史样例由本机测试库预置，其余操作使用用户会话，结束后清理测试数据。[维护版浏览器测试](tests/e2e/maintenance.spec.ts)覆盖重试、切换家庭、多人编辑、重连、停用后纠错和 320 像素宽的长任务表单。[补货浏览器测试](tests/e2e/supplies.spec.ts)覆盖双成员交接、到期、询价内容、版本冲突和小屏表单。如需保存验收截图，可将 `PAW_E2E_DIR` 指向输出目录。
 
 完整的找回密码用例需本机收件箱。在本机 Auth 和 Next.js 使用不同进程的环境中，先运行以下命令，再将同一个 `PET_TEST_INBOX` 路径导出给测试进程。
 

@@ -89,6 +89,47 @@
 .hand-receipt .hand-pet { --avatar: clamp(60px, 18vw, 80px); margin-bottom: 10px; }
 .hand-receipt p, .hand-letter p, .hand-records li strong { white-space: pre-wrap; }
 .hand-receipt > small { margin-top: 5px; }
+.hand-open-today {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 45px;
+  margin: 12px 0 5px;
+  padding: 7px 11px;
+  background: #eaf3fc;
+  color: #174fae;
+  font-weight: 700;
+  border-radius: 12px 14px 11px 13px;
+}
+.hand-open-today svg:last-child { margin-left: auto; }
+.hand-today small { display: block; color: var(--color-muted); font-size: 14px; }
+.hand-today .pet-row > div, .hand-next > div { min-width: 0; }
+.hand-today .pet-row strong { font-size: 18px; }
+.hand-today .pet-row { margin-bottom: 13px; }
+.hand-today h3 { font-size: 15px; font-weight: 700; }
+.hand-today time { display: inline-block; font-variant-numeric: tabular-nums; margin-right: 10px; }
+.hand-next {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #eaf3fc;
+  padding: 13px;
+  border-radius: 15px 12px 18px 13px;
+}
+.hand-next[data-pending="true"] { background: #fff1cc; }
+.hand-next .pictogram { width: clamp(42px, 13vw, 54px); flex: none; }
+.hand-next h3 { color: #814308; font-size: 14px; }
+.hand-next strong { display: block; font-size: 19px; margin-block: 2px; }
+.hand-today .hand-preparing { color: #174fae; font-weight: 650; margin-top: 3px; }
+.hand-today .hand-caution { margin-top: 8px; }
+.hand-recent { padding-block: 14px; }
+.hand-recent h3, .hand-done h3 { color: #174fae; }
+.hand-waiting, .hand-done { padding-block: 12px; border-top: var(--rule); }
+.hand-waiting h3 { color: #814308; }
+.hand-waiting > div { margin-top: 7px; }
+.hand-recent > p, .hand-done li { margin-top: 4px; }
+.hand-today > small:last-of-type:not(.hand-caution) { text-align: center; margin: 7px 0; }
 .hand-owner summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 650; }
 .hand-note { margin-top: 7px; color: var(--color-muted); font-size: 15px; }
 .hand-records summary { color: #174fae; }

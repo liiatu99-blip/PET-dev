@@ -22,7 +22,8 @@ export function useSubmit() {
     });
   }
 
-  function submit(url: string, method: "POST" | "PATCH", body: FormData, success?: (id: string) => void) {
+  function submit(url: string, method: "POST" | "PATCH", body: FormData, success?: (id: string) => void,
+    unconfirmed?: () => void) {
     if (pending || inFlight.current) return;
     inFlight.current = true;
     setConflict(false);
@@ -36,6 +37,7 @@ export function useSubmit() {
         }
         const data = await response.json();
         if (!response.ok) {
+          if (response.status >= 500) unconfirmed?.();
           setConflict(response.status === 409);
           if (response.status === 409 || response.status === 403) router.refresh();
           setError(data.error || "保存失败，请重试。");
@@ -46,6 +48,7 @@ export function useSubmit() {
           router.refresh();
         });
       } catch {
+        unconfirmed?.();
         setError("连接失败，请检查网络后重试。");
       } finally {
         inFlight.current = false;

@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
 import { calendarSlots, reminderCalendar } from "@/lib/care/calendar";
 import { firstPlan, parseFirst } from "@/lib/care/first";
-import { deliverOne, isPushURL, parseDevice } from "@/lib/care/push";
+import { deliverBatch, deliverOne, isPushURL, parseDevice } from "@/lib/care/push";
 import type { CareTemplate } from "@/lib/pets/model";
+import type { Database } from "@/types/database";
 
 test("首档只接受推荐任务的序号和时间，伪造内容和重复任务不能混入", () => {
   const form = new FormData();
@@ -95,4 +97,34 @@ test("通知仅允许浏览器供应商的 HTTPS 地址，失效清理，暂时�
   let asked = false;
   assert.equal(await deliverOne({ ...item, endpoint: "https://bad.example/" }, async () => { asked = true; }), "gone");
   assert.equal(asked, false);
+});
+
+test("首台提醒回执失败仍处理本轮全部 40 台设备，最后才报告失败", async () => {
+  const devices = Array.from({ length: 40 }, (_, i) => ({
+    device: String(i), slot: "2026-12-29T18:00:00", endpoint: "https://web.push.apple.com/test-" + i,
+    p256dh: "a".repeat(87), auth_secret: "b".repeat(22),
+  }));
+  const sent: string[] = [];
+  const receipts = new Map<string, boolean>();
+  const db = createClient<Database>("http://127.0.0.1", "test", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (url, init) => {
+      if (String(url).endsWith("/claim_pet_reminders")) return Response.json(devices);
+      const { p_device, p_gone } = JSON.parse(String(init?.body));
+      receipts.set(p_device, p_gone);
+      if (p_device === "0") return Response.json({ message: "模拟回执写入失败" }, { status: 400 });
+      return new Response(null, { status: 204 });
+    } },
+  });
+  await assert.rejects(deliverBatch(db, async ({ endpoint }) => {
+    sent.push(endpoint);
+    if (endpoint === devices[30].endpoint) throw { statusCode: 410 };
+    if (endpoint === devices[31].endpoint) throw { statusCode: 503 };
+  }), /确认发送结果/);
+  assert.equal(sent.length, devices.length);
+  assert.deepEqual(new Set(sent), new Set(devices.map((d) => d.endpoint)));
+  assert.equal(receipts.size, 39);
+  assert.equal(receipts.get("30"), true);
+  assert.equal(receipts.has("31"), false);
+  assert.equal(receipts.get("39"), false);
 });

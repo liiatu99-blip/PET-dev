@@ -2,6 +2,126 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { localDatabase } from "./local-db";
 
+// 户主读小结与另一条连接上的写事务重叠。提交前后分别核对，不能拼出半条回执。
+export async function concurrentHandoverToday() {
+  const writer = localDatabase(), owner = localDatabase();
+  const source = "test-handover-today-" + randomUUID();
+  const uid = randomUUID(), helper = randomUUID();
+  try {
+    await Promise.all([writer.connect(), owner.connect()]);
+    await owner.query("SET ROLE authenticated; SET statement_timeout='4s'");
+    await owner.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [uid]);
+    const { rows: [{ home }] } = await owner.query("SELECT public.create_household('接回年糕',$1) AS home", [source]);
+    await writer.query("INSERT INTO public.household_members(household_id,user_id,display_name) VALUES($1,$2,'阿禾')", [home,helper]);
+    const { rows: [{ pet }] } = await owner.query(
+      "INSERT INTO public.pet_units(household_id,name,species,unit_type) VALUES($1,'年糕','猫','individual') RETURNING id AS pet", [home]);
+    const { rows: [{ id, revision }] } = await owner.query(
+      "INSERT INTO public.care_templates(household_id,pet_unit_id,title) VALUES($1,$2,'晚饭') RETURNING id,revision", [home,pet]);
+    await owner.query("SELECT public.issue_handover($1,$2,'年糕','猫','小夏',now()+interval '1 day',$3,$4,NULL)",
+      [home,pet,[id],[revision]]);
+    const { rows: [{ grant, token, day }] } = await writer.query(
+      "SELECT id AS grant,token,(now() AT TIME ZONE 'Asia/Shanghai')::date::text AS day FROM public.handover_grants WHERE household_id=$1", [home]);
+    const read = async () => (await owner.query("SELECT * FROM public.handover_today($1,$2)", [home,grant])).rows[0];
+    const browser = "b".repeat(64);
+    await writer.query("SELECT public.handover_session($1,$2,'accept')", [token,browser]);
+    await writer.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [helper]);
+    await writer.query("SELECT public.change_care_claim($1,$2,$3,$4,'claim')", [home,id,revision,day]);
+    await writer.query("BEGIN");
+    await writer.query("SET LOCAL ROLE service_role");
+    await writer.query("SELECT public.handover_session($1,$2,'record',$3,$4,$5)", [token,browser,id,randomUUID(),day]);
+    const preparing = await read();
+    assert.equal(preparing.plans[0].preparing, "阿禾");
+    assert.equal(preparing.plans[0].by, null);
+    assert.equal(preparing.recent_title, null);
+    await writer.query("COMMIT");
+    const done = await read();
+    assert.equal(done.plans[0].by, "friend");
+    assert.equal(done.plans[0].until, null);
+    assert.equal(done.recent_title, "晚饭");
+
+    await writer.query("BEGIN");
+    await writer.query("SET LOCAL ROLE authenticated");
+    await writer.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [uid]);
+    await writer.query("SELECT public.void_handover_log($1,$2,id) FROM public.care_logs WHERE handover_grant_id=$2", [home,grant]);
+    await writer.query("SELECT public.revoke_handover($1,$2)", [home,grant]);
+    const visible = await read();
+    assert.equal(visible.revoked_at, null);
+    assert.equal(visible.recent_title, "晚饭");
+    await writer.query("COMMIT");
+    const ended = await read();
+    assert.ok(ended.revoked_at);
+    assert.equal(ended.recent_title, null);
+    assert.equal(ended.plans[0].by, null);
+    assert.equal(ended.plans[0].until, null);
+    console.log("通过 托管交接与接手、托管打卡和撤销同时发生，提交前后状态一致");
+  } finally {
+    await owner.end();
+    try {
+      await writer.query("ROLLBACK");
+      await writer.query("DELETE FROM public.care_logs WHERE household_id IN (SELECT id FROM public.households WHERE source_channel=$1)", [source]);
+      await writer.query("DELETE FROM public.households WHERE source_channel=$1", [source]);
+    } finally { await writer.end(); }
+  }
+}
+
+// 用两条成员连接真正排队，核对拿到模板锁之后看到的状态。不能只测两次顺序调用。
+export async function concurrentCareClaims() {
+  const root = localDatabase(), first = localDatabase(), next = localDatabase();
+  const source = "test-care-claim-" + randomUUID();
+  const owner = randomUUID(), helper = randomUUID();
+  try {
+    await Promise.all([root.connect(), first.connect(), next.connect()]);
+    for (const [db, user] of [[first, owner], [next, helper]] as const) {
+      await db.query("SET ROLE authenticated; SET statement_timeout='8s'");
+      await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [user]);
+    }
+    const { rows: [{ home }] } = await first.query("SELECT public.create_household('小家',$1) AS home", [source]);
+    await root.query("INSERT INTO public.household_members(household_id,user_id) VALUES ($1,$2)", [home, helper]);
+    const { rows: [{ pet }] } = await first.query(
+      "INSERT INTO public.pet_units(household_id,name,species,unit_type) VALUES($1,'年糕','猫','individual') RETURNING id AS pet", [home]);
+    const { rows: tasks } = await first.query(`INSERT INTO public.care_templates(household_id,pet_unit_id,title)
+      VALUES ($1,$2,'晚饭'),($1,$2,'换水'),($1,$2,'梳毛') RETURNING id,revision`, [home, pet]);
+    const { rows: [{ pid, day }] } = await next.query("SELECT pg_backend_pid() AS pid,(now() AT TIME ZONE 'Asia/Shanghai')::date::text AS day");
+    const claim = (db: typeof next, i: number) => db.query(
+      "SELECT public.change_care_claim($1,$2,$3,$4,'claim') AS id", [home,tasks[i].id,tasks[i].revision,day]);
+    const record = (db: typeof next, i: number) => db.query(
+      "SELECT public.save_care($1,$2,$3,$4,$5,$6)", [home,pet,tasks[i].id,tasks[i].revision,day,randomUUID()]);
+    async function commitWhenBlocked() {
+      const limit = Date.now() + 4000;
+      while (Date.now() < limit) {
+        const { rows: [{ waiting }] } = await root.query("SELECT cardinality(pg_blocking_pids($1))>0 AS waiting", [pid]);
+        if (waiting) { await first.query("COMMIT"); return; }
+      }
+      throw new Error("第二个事务没有等待模板锁");
+    }
+    await first.query("BEGIN");
+    const winner = (await claim(first, 0)).rows[0].id;
+    await Promise.all([assert.rejects(claim(next, 0), { code: "PT409" }), commitWhenBlocked()]);
+    const visible = await next.query("SELECT claimed_by,claim_id FROM public.care_claims WHERE household_id=$1", [home]);
+    assert.deepEqual(visible.rows, [{ claimed_by: owner, claim_id: winner }]);
+    await first.query("SELECT public.change_care_claim($1,$2,$3,$4,'release',$5)", [home,tasks[0].id,tasks[0].revision,day,winner]);
+
+    await first.query("BEGIN");
+    await record(first, 0);
+    await Promise.all([assert.rejects(claim(next, 0), { code: "PT409" }), commitWhenBlocked()]);
+    await first.query("BEGIN");
+    await claim(first, 1);
+    await Promise.all([record(next, 1), commitWhenBlocked()]);
+    await first.query("BEGIN");
+    await first.query("UPDATE public.care_templates SET title='晚间梳毛' WHERE id=$1", [tasks[2].id]);
+    await Promise.all([assert.rejects(claim(next, 2), { code: "PT409" }), commitWhenBlocked()]);
+    assert.equal((await root.query("SELECT FROM public.care_claims WHERE household_id=$1", [home])).rowCount, 0);
+    assert.equal((await root.query("SELECT FROM public.care_logs WHERE household_id=$1 AND voided_at IS NULL", [home])).rowCount, 2);
+    console.log("通过 双人接手争用、打卡和接手两种锁顺序、排队时模板更新");
+  } finally {
+    await Promise.allSettled([first.end(), next.end()]);
+    try {
+      await root.query("DELETE FROM public.care_logs WHERE household_id IN (SELECT id FROM public.households WHERE source_channel=$1)", [source]);
+      await root.query("DELETE FROM public.households WHERE source_channel=$1", [source]);
+    } finally { await root.end(); }
+  }
+}
+
 export async function concurrentHouseholds() {
   const root = localDatabase();
   const left = localDatabase();

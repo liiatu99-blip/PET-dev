@@ -72,11 +72,16 @@ export function timeline(logs: CareLog[], moves: Transfer[], templates: CareTemp
 
 export function trends(logs: Reading[], templates: CareTemplate[], previousWeightUnit?: string): Trend[] {
   const series = new Map<string, Trend>();
-  // 先按实际时刻排序，再格式化到分钟。同一分钟内连续记录也保持先后顺序。
-  const order = (a: string, b: string) => Date.parse(a) - Date.parse(b) || a.localeCompare(b);
+  // 与 pet_trend_points 一致。Date.parse 只保留毫秒，时刻相同时再比较小数秒。
+  const at = (log: Reading) => log.created_at ?? log.task_date + "T00:00:00+08:00";
+  const fraction = (s: string) => (s.match(/\.(\d+)/)?.[1] ?? "").padEnd(6, "0");
+  const order = (a: string | null, b: string | null) => {
+    if (a === b) return 0;
+    if (!a || !b) return a ? 1 : -1;
+    return Date.parse(a) - Date.parse(b) || fraction(a).localeCompare(fraction(b));
+  };
   const ascending = logs.filter((l) => !l.voided_at).sort((a, b) =>
-    order(a.created_at ?? a.task_date, b.created_at ?? b.task_date) ||
-    order(a.logged_at ?? a.task_date, b.logged_at ?? b.task_date) || b.id.localeCompare(a.id));
+    order(at(a), at(b)) || order(a.logged_at, b.logged_at) || b.id.localeCompare(a.id));
   const latest = ascending.findLast((log) => log.measurement === "weight");
   const weightUnit = latest?.unit_label === "克" || latest?.unit_label === "g" ? "克" : "千克";
   if (latest || previousWeightUnit) series.set("weight", {
@@ -99,7 +104,7 @@ export function trends(logs: Reading[], templates: CareTemplate[], previousWeigh
     if (!log.template_id) continue;
     // 模板改单位或类型后，旧数据按当时单位独立成线，避免把克和千克画在一起。
     let current = series.get(log.template_id);
-    const date = log.on_demand && log.created_at ? displayTime(log.created_at) : log.task_date;
+    const date = log.created_at ? displayTime(log.created_at) : log.task_date;
     const unit = log.unit_label || "";
     if (log.record_type === "number" && (!current || unit !== current.unit)) {
       const key = log.template_id + ":" + unit;
@@ -109,6 +114,5 @@ export function trends(logs: Reading[], templates: CareTemplate[], previousWeigh
     if (current && log.series_count) current.total = log.series_count;
     current?.points.push({ date, value: log.value_number });
   }
-  for (const item of series.values()) item.points.sort((a, b) => a.date.localeCompare(b.date));
   return [...series.values()];
 }

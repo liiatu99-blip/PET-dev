@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { migrationFiles } from "../scripts/migrations";
-import { concurrentHandovers, concurrentHouseholds } from "./concurrency";
+import { concurrentCareClaims, concurrentHandovers, concurrentHandoverToday, concurrentHouseholds } from "./concurrency";
 import { localDatabase } from "./local-db";
 
 async function run() {
@@ -19,6 +19,8 @@ async function run() {
   }
   await concurrentHouseholds();
   await concurrentHandovers();
+  await concurrentCareClaims();
+  await concurrentHandoverToday();
 }
 
 run().catch((e) => { console.error(e.message); process.exitCode = 1; });

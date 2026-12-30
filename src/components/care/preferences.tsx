@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { homeReminders } from "@/lib/care/snooze";
 import { quietNow } from "@/lib/care/plan";
+import { claimLabel, type CareClaim } from "@/lib/care/claims";
 import { ReminderSettings, useDevice } from "./reminder-settings";
 import type { CareTemplate } from "@/lib/pets/model";
 
@@ -32,9 +33,10 @@ export function usePreference(key: string) {
 type ReminderProps = {
   storage: string; tasks: CareTemplate[]; pending: CareTemplate[]; day: string; time: string; paused: boolean;
   names: Map<string, string>; focus: string; showFamily: () => void;
+  claims: Map<string, CareClaim>;
 };
 
-export function Reminders({ storage, tasks, pending, day, time, paused, names, focus, showFamily }: ReminderProps) {
+export function Reminders({ storage, tasks, pending, day, time, paused, names, focus, showFamily, claims }: ReminderProps) {
   const [raw, remember] = usePreference("pet:reminders:" + storage);
   const [snoozed, delay] = usePreference("pet:snooze:v2:" + storage);
   const [open, setOpen] = useState(false);
@@ -47,9 +49,12 @@ export function Reminders({ storage, tasks, pending, day, time, paused, names, f
 
   function reminder(task: CareTemplate) {
     const subject = names.get(task.pet_unit_id!);
+    const claim = claims.get(task.id);
     return (
       <div key={task.id} className="care-due-item">
-        <span id={"reminder-" + task.id}>{task.planned_time?.slice(0, 5)} · {subject} · {task.title}</span>
+        <span id={"reminder-" + task.id}>{task.planned_time?.slice(0, 5)} · {subject} · {task.title}
+          {claim && <small className="care-due-claim">{claimLabel(claim)}</small>}
+        </span>
         <button type="button" aria-describedby={"reminder-" + task.id} onClick={() => delay(snooze(task))}>
           15 分钟后提醒
         </button>

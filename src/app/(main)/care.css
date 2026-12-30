@@ -144,6 +144,44 @@
 }
 .care-label small, .care-review small { display: block; margin-top: 3px; text-wrap: pretty; }
 .care-time { display: inline-block; max-width: 100%; }
+.care-claim, .care-claim > span, .care-claim > button { display: flex; align-items: center; }
+.care-claim {
+  margin: 0 0 9px;
+  min-height: 44px;
+  gap: 8px;
+  padding-inline: 12px 5px;
+  border-radius: 13px 10px 14px 9px;
+  color: #274d74;
+  background: #eaf3fc;
+  font-size: 14px;
+}
+.care-claim[data-state="open"] {
+  margin: 0 0 5px calc(clamp(52px, 16vw, 66px) + 15px);
+  padding: 0;
+  background: transparent;
+}
+.care-claim[data-state="expired"] { color: #76400f; background: #fff1cc; }
+.care-claim > span { flex: 1; min-width: 0; gap: 6px; overflow-wrap: anywhere; text-wrap: balance; padding-block: 6px; }
+.care-claim svg { flex: none; }
+.care-claim > button {
+  min-height: 44px;
+  gap: 4px;
+  padding-inline: 10px;
+  flex: none;
+  color: #174fae;
+  font-weight: 650;
+}
+.care-claim[data-state="open"] button { position: relative; isolation: isolate; }
+.care-claim[data-state="open"] button::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  background: #eaf3fc;
+  border-radius: 12px 14px 11px 13px;
+}
+.care-claim small { color: var(--color-muted); font-size: 13px; text-wrap: pretty; }
+.care-due-claim { display: block; font-size: 13px; }
 .care-group { margin-top: 23px; }
 .care-group h2 { align-items: baseline; }
 .care-entries li { padding: 13px 0; gap: 12px; }
@@ -363,6 +401,7 @@
   .care-home .care-task { min-height: 66px; gap: 9px; padding-block: 8px; }
   .care-home .care-next strong { font-size: 18px; }
   .care-home .care-task .pictogram { width: 48px; }
+  .care-claim[data-state="open"] { margin-left: 59px; }
   .care-receipt { line-height: 1.36; }
   .care-focus { margin-top: 1px; }
 }

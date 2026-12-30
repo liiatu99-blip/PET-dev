@@ -1,9 +1,28 @@
-// 对齐 supabase/migrations/001 至 015。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
+// 对齐 supabase/migrations/001 至 017。仅描述 public 架构，实际读写权限由 RLS 和列授权限定。
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
     Tables: {
+      care_claims: {
+        Row: {
+          household_id: string; template_id: string; task_date: string; template_revision: string;
+          claim_id: string; claimed_by: string; expires_at: string;
+        };
+        Insert: {
+          household_id: string; template_id: string; task_date: string; template_revision: string;
+          claim_id?: string; claimed_by: string; expires_at: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["care_claims"]["Insert"]>;
+        Relationships: [
+          { foreignKeyName: "care_claims_household_id_fkey"; columns: ["household_id"]; isOneToOne: false;
+            referencedRelation: "households"; referencedColumns: ["id"] },
+          { foreignKeyName: "care_claims_template_id_fkey"; columns: ["template_id"]; isOneToOne: false;
+            referencedRelation: "care_templates"; referencedColumns: ["id"] },
+          { foreignKeyName: "care_claims_member_fk"; columns: ["household_id", "claimed_by"]; isOneToOne: false;
+            referencedRelation: "household_members"; referencedColumns: ["household_id", "user_id"] },
+        ];
+      };
       care_logs: {
         Row: {
           measurement: "weight" | null;
@@ -619,6 +638,22 @@ export type Database = {
       };
     };
     Functions: {
+      handover_today: {
+        Args: { p_home: string; p_grant: string };
+        Returns: {
+          as_of: string; pet_name: string | null; caregiver_name: string; expires_at: string;
+          claimed_at: string | null; revoked_at: string | null; changed: string[];
+          recent_title: string | null; recent_at: string | null; recent_extra: boolean | null;
+          recent_amount: number | null; recent_unit: string | null; plans: Json;
+        }[];
+      };
+      change_care_claim: {
+        Args: {
+          p_home: string; p_template: string; p_revision: string; p_day: string;
+          p_action: "claim" | "release"; p_previous?: string | null;
+        };
+        Returns: string;
+      };
       change_supply: {
         Args: {
           p_home: string;

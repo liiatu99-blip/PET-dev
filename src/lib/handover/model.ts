@@ -1,4 +1,4 @@
-import { dayOfWeek } from "@/lib/care/plan";
+import { dayOfWeek, shanghaiTime } from "@/lib/care/plan";
 import type { Json, TableRow } from "@/types/database";
 import type { RecordType, UnitType } from "@/lib/pets/model";
 
@@ -29,6 +29,13 @@ export function grantState(grant: Pick<Grant, "revoked_at" | "claimed_at" | "exp
   if (grant.revoked_at) return "已撤销";
   if (Date.parse(grant.expires_at) <= now) return "已到期";
   return grant.claimed_at ? "托管中" : "待接收";
+}
+
+// 授权区间与今天有交集。实际范围还会在数据库按查询时刻复核。
+export function hasToday(grant: Pick<Grant, "created_at" | "expires_at" | "revoked_at">, now: number) {
+  const start = Date.parse(shanghaiTime(new Date(now)).day + "T00:00:00+08:00");
+  return !!grant.created_at && Date.parse(grant.created_at) <= now && Date.parse(grant.expires_at) > start
+    && (!grant.revoked_at || Date.parse(grant.revoked_at) > start);
 }
 
 // RPC 返回 jsonb。逐项校验并组装允许交给浏览器的字段，不透传任意对象。

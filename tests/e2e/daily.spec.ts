@@ -156,3 +156,109 @@ test("网络丢失响应时保留内容，重试仅一条，跨家庭无法调�
   expect((await page.request.post(path, { form })).status()).toBe(404);
   expect((await b.api.from("care_logs").select("id").eq("pet_unit_id", pet!.id)).data).toEqual([]);
 });
+
+test("按需补记丢失回执后，重开弹窗重试不重复，确认后仍能另记一次", async ({ page, family }) => {
+  const owner = await family();
+  const { api, home } = owner;
+  const { data: pet } = await api.from("pet_units").insert({
+    household_id: home, unit_type: "individual", species: "猫", name: "年糕",
+  }).select("id").single().throwOnError();
+  const { data: task } = await api.from("care_templates").insert({
+    household_id: home, pet_unit_id: pet.id, title: "活动观察", field_type: "text", schedule_cron: "custom",
+  }).select("id").single().throwOnError();
+  const yesterday = shanghaiTime(new Date(Date.now() - 86400000)).day;
+  const note = "晚上第一次玩逗猫棒";
+  const entries = async () => (await api.from("care_logs").select("id").eq("template_id", task.id)
+    .eq("task_date", yesterday).eq("value_text", note).eq("on_demand", true).is("voided_at", null).throwOnError()).data;
+  async function fill() {
+    await button(page, "补记").click();
+    await input(page, "day").fill(yesterday);
+    await input(page, "time").fill("18:10");
+    await input(page, "value").fill(note);
+  }
+  await login(page, owner);
+  await link(page, "照护").click();
+  const dialog = page.getByRole("dialog");
+  async function loseReceipt() {
+    await page.route("**/api/pets/" + pet.id + "/care", async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await route.abort("failed");
+    }, { times: 1 });
+    await fill();
+    await button(page, "确认补记").click();
+    await expect(dialog.getByRole("alert")).toContainText("连接失败");
+    await button(page, "关闭").click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await loseReceipt();
+  const original = await entries();
+  expect(original).toHaveLength(1);
+  await fill();
+  await button(page, "确认补记").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await entries()).toEqual(original);
+
+  // 确认过的内容可以再记。新一笔丢回执后，点了“另记一次”却未提交，不能丢掉重试编号。
+  await loseReceipt();
+  expect(await entries()).toHaveLength(2);
+  await button(page, "补记").click();
+  await expect(input(page, "day")).toHaveValue(yesterday);
+  await expect(input(page, "time")).toHaveValue("18:10");
+  await expect(input(page, "value")).toHaveValue(note);
+  await button(page, "另记一次").click();
+  await button(page, "关闭").click();
+  await expect(dialog).toHaveCount(0);
+  await fill();
+  await button(page, "确认补记").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await entries()).toHaveLength(2);
+
+  await loseReceipt();
+  await button(page, "补记").click();
+  await button(page, "另记一次").click();
+  await button(page, "确认另记一次").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await entries()).toHaveLength(4);
+});
+
+test("两项按需补记丢失回执后，切换任务一起恢复对应的日期、时间和内容", async ({ page, family }) => {
+  const owner = await family();
+  const { api, home } = owner;
+  const { data: pet } = await api.from("pet_units").insert({
+    household_id: home, unit_type: "individual", species: "猫", name: "年糕",
+  }).select("id").single().throwOnError();
+  const { data: tasks } = await api.from("care_templates").insert(["活动观察", "饮水观察"].map((title) => ({
+    household_id: home, pet_unit_id: pet.id, title, field_type: "text" as const, schedule_cron: "custom",
+  }))).select("id,title").throwOnError();
+  const notes = tasks.map((task, index) => ({ ...task, time: index ? "16:15" : "18:10",
+    day: shanghaiTime(new Date(Date.now() - (index + 1) * 86400000)).day }));
+  await login(page, owner);
+  await link(page, "照护").click();
+  await page.route("**/api/pets/" + pet.id + "/care", async (route) => {
+    expect((await route.fetch()).status()).toBe(200);
+    await route.abort("failed");
+  }, { times: 2 });
+  const dialog = page.getByRole("dialog");
+  for (const note of notes) {
+    await button(page, "补记").click();
+    await input(page, "task").selectOption(note.id);
+    await input(page, "day").fill(note.day);
+    await input(page, "time").fill(note.time);
+    await input(page, "value").fill(note.title);
+    await button(page, "确认补记").click();
+    await expect(dialog.getByRole("alert")).toContainText("连接失败");
+    await button(page, "关闭").click();
+    await expect(dialog).toHaveCount(0);
+  }
+  for (const note of notes) {
+    await button(page, "补记").click();
+    await input(page, "task").selectOption(note.id);
+    await expect(input(page, "day")).toHaveValue(note.day);
+    await expect(input(page, "time")).toHaveValue(note.time);
+    await expect(input(page, "value")).toHaveValue(note.title);
+    await button(page, "确认补记").click();
+    await expect(dialog).toHaveCount(0);
+  }
+  const { data: logs } = await api.from("care_logs").select("id").eq("pet_unit_id", pet.id).throwOnError();
+  expect(logs).toHaveLength(2);
+});

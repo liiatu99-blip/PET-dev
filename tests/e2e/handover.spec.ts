@@ -3,6 +3,54 @@ import { randomUUID } from "node:crypto";
 import { dayOfWeek, shanghaiTime } from "../../src/lib/care/plan";
 import { button, capture, expect, input, link, login, test } from "./support";
 
+for (const lostWrite of [false, true]) {
+  test(`托管重新联网后清除读取错误，${lostWrite ? "保留未确认的提交" : "显示主人刚完成的任务"}`, async ({ page, family }) => {
+    const { api, home } = await family();
+    const { data: pet } = await api.from("pet_units").insert({
+      household_id: home, unit_type: "habitat", name: "小鱼的家", species: "水族",
+    }).select("id").single().throwOnError();
+    const { data: task } = await api.from("care_templates").insert({
+      household_id: home, pet_unit_id: pet.id, title: "换水", field_type: "boolean",
+    }).select("id,revision").single().throwOnError();
+    const { data: token } = await api.rpc("issue_handover", {
+      p_home: home, p_pet: pet.id, p_pet_name: "小鱼的家", p_species: "水族", p_caregiver: "小夏",
+      p_until: new Date(Date.now() + 86400000).toISOString(), p_tasks: [task.id], p_versions: [task.revision], p_instructions: null,
+    }).throwOnError();
+    await page.goto("/handover/" + token);
+    await button(page, "接收托管").click();
+    await expect(page.locator(".care-count")).toHaveText("0/1");
+    const action = page.url() + "/action";
+    const online = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const disconnected = page.getByText(/暂时连不上/);
+    const uncertain = page.getByText(/无法确认提交结果/);
+    if (lostWrite) {
+      await page.route(action, async (route) => {
+        expect(route.request().method()).toBe("POST");
+        expect((await route.fetch()).status()).toBe(200);
+        await route.abort("failed");
+      }, { times: 1 });
+      await page.locator(".care-task").click();
+      await expect(uncertain).toBeVisible();
+    }
+    await page.route(action, (route) => route.abort("failed"), { times: 1 });
+    await online();
+    await expect(disconnected).toBeVisible();
+    if (!lostWrite) {
+      await api.rpc("save_care", { p_home: home, p_pet: pet.id, p_template: task.id, p_revision: task.revision,
+        p_day: shanghaiTime(new Date()).day, p_request: randomUUID() }).throwOnError();
+    }
+    await online();
+    await expect(page.locator(".care-count")).toHaveText("1/1");
+    await expect(page.locator(".care-task")).toContainText("已完成");
+    if (lostWrite) {
+      await expect(uncertain).toBeVisible();
+      await expect(page.getByText(/记好了/)).toHaveCount(0);
+    }
+    await expect(disconnected).toHaveCount(0);
+    expect((await api.from("care_logs").select("id").eq("template_id", task.id).throwOnError()).data).toHaveLength(1);
+  });
+}
+
 test("主人定向托管，照护人确认接收、填报，户主查看回执、纠错与撤销", async ({ browser, page, family, baseURL }) => {
   const owner = await family();
   const { api, home } = owner;

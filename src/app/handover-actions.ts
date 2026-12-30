@@ -2,11 +2,36 @@
 
 import { revalidatePath } from "next/cache";
 import { requireFamily } from "@/lib/account";
+import { endedGrants, grantsWithReceipts, handPageSize } from "@/lib/handover/data";
+import { familyData } from "@/lib/pets/data";
 import { beijingInstant, field, InputError } from "@/lib/pets/input";
 import { isId } from "@/lib/pets/model";
 import { createClient } from "@/lib/supabase/server";
 
 export type HandoverResult = { error: string } | { success: true; token?: string };
+
+async function ownerPage(home: string, page: number) {
+  const { household, role } = await requireFamily();
+  if (role !== "owner" || household.id !== home || !Number.isSafeInteger(page) ||
+    page < 0 || !Number.isSafeInteger((page + 1) * handPageSize)) {
+    throw new Error("请核对当前家庭和页码。");
+  }
+  return familyData();
+}
+
+export async function readEnded(home: string, page: number) {
+  const { data, error } = await endedGrants(await ownerPage(home, page), page);
+  if (error) throw new Error("暂时无法读取托管历史。");
+  return data;
+}
+
+export async function readReceipts(home: string, grant: string, page: number) {
+  const ctx = await ownerPage(home, page);
+  if (typeof grant !== "string" || !isId(grant)) throw new Error("请选择托管。");
+  const { data, error } = await grantsWithReceipts(ctx, page).eq("id", grant).single();
+  if (error) throw new Error("暂时无法读取照护回执。");
+  return data;
+}
 
 function selected(form: FormData) {
   const tasks: string[] = [];
